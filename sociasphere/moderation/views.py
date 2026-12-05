@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -15,7 +15,7 @@ from messaging.models import Message
 from posts.models import Comment, Post
 
 from . import services
-from .models import ModAction, Report
+from .models import ModAction, ModerationAppeal, Report
 
 PANEL_PAGE_SIZE = 40
 
@@ -291,3 +291,58 @@ def act_suspend_days(request, pk):
         request, '@%s suspended for %d day(s).' % (target.username, days)
     )
     return redirect('moderation:panel')
+
+
+@login_required
+def my_appeals(request):
+    return render(
+        request,
+        'moderation/appeals.html',
+        {
+            'appealable_actions': services.appealable_actions(request.user),
+            'appeals': ModerationAppeal.objects.filter(user=request.user)
+            .select_related('action', 'reviewer'),
+        },
+    )
+
+
+@login_required
+@require_POST
+@rate_limit(5, 3600, 'moderation:appeal')
+def submit_appeal(request):
+    appeal = services.submit_appeal(
+        request.user,
+        request.POST.get('action_id'),
+        request.POST.get('statement'),
+    )
+    if appeal is None:
+        raise Http404
+    messages.success(request, 'Your appeal was submitted for independent review.')
+    return redirect('moderation:my_appeals')
+
+
+@moderator_required
+def appeals_panel(request):
+    appeals = (
+        ModerationAppeal.objects.filter(status=ModerationAppeal.Status.PENDING)
+        .select_related('action__actor', 'user')[:200]
+    )
+    return render(request, 'moderation/appeals_panel.html', {'appeals': appeals})
+
+
+@moderator_required
+@require_POST
+@rate_limit(60, 300, 'moderation:appeal_review')
+def review_appeal(request, pk):
+    decision = request.POST.get('decision')
+    if decision not in (ModerationAppeal.Status.UPHELD, ModerationAppeal.Status.REVERSED):
+        return HttpResponse('Invalid appeal decision.', status=400)
+    if not services.review_appeal(
+        request.user,
+        pk,
+        decision,
+        request.POST.get('reason', ''),
+    ):
+        raise Http404
+    messages.success(request, 'Appeal decision recorded.')
+    return redirect('moderation:appeals_panel')

@@ -4,7 +4,7 @@ from django.db.models import F, Value
 from django.db.models.functions import Greatest
 from django.utils import timezone
 
-from .models import ModAction, Report, UserBan, UserWarning
+from .models import ModAction, ModerationAppeal, Report, UserBan, UserWarning
 
 DEDUPE_WINDOW = timezone.timedelta(days=1)
 MAX_SUSPENSION_DAYS = 365
@@ -79,7 +79,7 @@ def remove_post(moderator, post, reason=''):
         recipient=post.user,
         verb='moderation',
         message='A moderator removed one of your posts.',
-        url='/posts/%s/' % post.pk,
+        url='/moderation/appeals/',
     )
 
 
@@ -150,6 +150,7 @@ def suspend_user(moderator, user, days, reason=''):
         recipient=user,
         verb='moderation',
         message='Your account is suspended until %s.' % until.strftime('%Y-%m-%d'),
+        url='/moderation/appeals/',
     )
 
 
@@ -230,3 +231,163 @@ def log_action(actor, action, target, reason=''):
         target_object_id=getattr(target, 'pk', None),
         reason=reason[:500],
     )
+
+
+def appeal_target_owner(action):
+    """Return the affected account only while an action is appealable."""
+    from django.contrib.auth import get_user_model
+    from posts.models import Comment, Post
+
+    target = None
+    try:
+        if action.target_content_type_id:
+            target = action.target_content_type.get_object_for_this_type(
+                pk=action.target_object_id
+            )
+    except Exception:
+        return None
+
+    if action.action == ModAction.Action.REMOVE_POST and isinstance(target, Post):
+        return target.user if target.state == Post.State.REMOVED else None
+    if action.action == ModAction.Action.REMOVE_COMMENT and isinstance(target, Comment):
+        return target.author if target.is_deleted else None
+    if action.action == ModAction.Action.SUSPEND_USER and isinstance(
+        target, get_user_model()
+    ):
+        return target if target.profile.is_suspended else None
+    return None
+
+
+def appealable_actions(user):
+    """Return current, still-effective content removals and suspensions."""
+    from django.contrib.contenttypes.models import ContentType
+    from posts.models import Comment, Post
+
+    removed_posts = Post.objects.filter(
+        user=user, state=Post.State.REMOVED
+    ).values_list('pk', flat=True)
+    removed_comments = Comment.objects.filter(
+        author=user, is_deleted=True
+    ).values_list('pk', flat=True)
+    post_type = ContentType.objects.get_for_model(Post)
+    comment_type = ContentType.objects.get_for_model(Comment)
+    user_type = ContentType.objects.get_for_model(user)
+
+    conditions = (
+        (ModAction.Action.REMOVE_POST, post_type.pk, removed_posts),
+        (ModAction.Action.REMOVE_COMMENT, comment_type.pk, removed_comments),
+    )
+    from django.db.models import Q
+
+    query = Q(pk__in=[])
+    for action_name, content_type_id, object_ids in conditions:
+        query |= Q(
+            action=action_name,
+            target_content_type_id=content_type_id,
+            target_object_id__in=object_ids,
+        )
+    if user.profile.is_suspended:
+        query |= Q(
+            action=ModAction.Action.SUSPEND_USER,
+            target_content_type_id=user_type.pk,
+            target_object_id=user.pk,
+        )
+    return (
+        ModAction.objects.filter(query)
+        .exclude(appeal__isnull=False)
+        .select_related('actor', 'target_content_type')
+        .order_by('-created_at')
+    )
+
+
+@transaction.atomic
+def submit_appeal(user, action_id, statement):
+    try:
+        action_id = int(action_id)
+    except (TypeError, ValueError):
+        return None
+    action = ModAction.objects.select_for_update().filter(pk=action_id).first()
+    statement = (statement or '').strip()[:1000]
+    if not action or not statement or appeal_target_owner(action) != user:
+        return None
+    if ModerationAppeal.objects.filter(action=action).exists():
+        return None
+    return ModerationAppeal.objects.create(
+        action=action, user=user, statement=statement
+    )
+
+
+@transaction.atomic
+def review_appeal(moderator, appeal_id, decision, reason=''):
+    reason = (reason or '').strip()[:1000]
+    appeal = (
+        ModerationAppeal.objects.select_for_update()
+        .select_related('action__actor')
+        .filter(pk=appeal_id, status=ModerationAppeal.Status.PENDING)
+        .first()
+    )
+    if (
+        appeal is None
+        or not reason
+        or not is_moderator(moderator)
+        or appeal.action.actor_id == moderator.pk
+        or decision not in (ModerationAppeal.Status.UPHELD, ModerationAppeal.Status.REVERSED)
+    ):
+        return False
+
+    if decision == ModerationAppeal.Status.REVERSED:
+        if appeal.action.action == ModAction.Action.REMOVE_POST:
+            from posts.models import Post
+
+            post = Post.objects.filter(pk=appeal.action.target_object_id).first()
+            if post is None or post.state != Post.State.REMOVED:
+                return False
+            restore_post(moderator, post, reason or 'Reversed after appeal')
+        elif appeal.action.action == ModAction.Action.REMOVE_COMMENT:
+            from posts.models import Comment
+
+            comment = Comment.objects.filter(pk=appeal.action.target_object_id).first()
+            if comment is None or not comment.is_deleted:
+                return False
+            restore_comment(moderator, comment, reason or 'Reversed after appeal')
+        elif appeal.action.action == ModAction.Action.SUSPEND_USER:
+            from django.contrib.auth import get_user_model
+
+            user = get_user_model().objects.filter(
+                pk=appeal.action.target_object_id
+            ).first()
+            if user is None or not user.profile.is_suspended:
+                return False
+            unsuspend_user(moderator, user, reason or 'Reversed after appeal')
+        else:
+            return False
+
+    appeal.status = decision
+    appeal.reviewer = moderator
+    appeal.resolution_reason = reason
+    appeal.save(update_fields=['status', 'reviewer', 'resolution_reason', 'updated_at'])
+
+    from notifications.services import notify
+
+    notify(
+        recipient=appeal.user,
+        verb='moderation',
+        message=(
+            'Your moderation appeal was reviewed. The decision was reversed.'
+            if decision == ModerationAppeal.Status.REVERSED
+            else 'Your moderation appeal was reviewed. The decision was upheld.'
+        ),
+    )
+    return True
+
+
+@transaction.atomic
+def restore_comment(moderator, comment, reason=''):
+    from django.db.models import F
+    from posts.models import Post
+
+    if comment.is_deleted:
+        comment.is_deleted = False
+        comment.save(update_fields=['is_deleted'])
+        Post.objects.filter(pk=comment.post_id).update(comment_count=F('comment_count') + 1)
+    log_action(moderator, ModAction.Action.RESTORE_COMMENT, comment, reason)

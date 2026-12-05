@@ -8,6 +8,7 @@
 <div class="row justify-content-center">
   <div class="col-lg-9">
     <h1 class="h4 mb-3">Moderation queue</h1>
+    <p><a class="btn btn-sm btn-outline-primary" href="{% url 'moderation:appeals_panel' %}">Review pending appeals</a></p>
 
     <nav class="nav nav-pills mb-3" role="tablist" aria-label="Queue status">
       {% for value, label in statuses %}

@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Appeal review{% endblock %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <h1 class="h4 mb-3">Pending appeals</h1>
+    <p class="text-secondary">Do not review an appeal for an action you took. Decisions and reversals are recorded in the moderation log.</p>
+    {% for appeal in appeals %}
+      <article class="post-card">
+        <p class="small text-secondary">{{ appeal.action.get_action_display }} affecting @{{ appeal.user.username }} · {{ appeal.created_at|date:'j M Y, H:i' }}</p>
+        {% if appeal.action.reason %}<p class="small">Original reason: {{ appeal.action.reason }}</p>{% endif %}
+        <blockquote class="border-start ps-3">{{ appeal.statement }}</blockquote>
+        <form method="POST" action="{% url 'moderation:appeal_review' appeal.pk %}">
+          {% csrf_token %}
+          <label class="visually-hidden" for="review-reason-{{ appeal.pk }}">Decision reason</label>
+          <textarea class="form-control mb-2" id="review-reason-{{ appeal.pk }}" name="reason" maxlength="1000" rows="2" placeholder="Reason for your decision" required></textarea>
+          <button class="btn btn-sm btn-outline-secondary" name="decision" value="upheld" type="submit">Uphold decision</button>
+          <button class="btn btn-sm btn-primary" name="decision" value="reversed" type="submit">Reverse decision</button>
+        </form>
+      </article>
+    {% empty %}
+      <p class="empty-state">No appeals are waiting for review.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

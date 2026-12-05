@@ -37,7 +37,11 @@ class SuspensionMiddleware:
             if profile is not None and profile.is_suspended:
                 # Logging out has to stay reachable, otherwise a suspended
                 # account has no way to end its session.
-                if not request.path.startswith(reverse('accounts:logout')):
+                allowed_suspended_posts = {
+                    reverse('accounts:logout'),
+                    reverse('moderation:appeal_submit'),
+                }
+                if request.path not in allowed_suspended_posts:
                     messages.error(
                         request,
                         'Your account is suspended, so that action was blocked. '

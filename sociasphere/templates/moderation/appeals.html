@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Moderation appeals{% endblock %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">Moderation appeals</h1>
+    <p class="text-secondary">Appeals are reviewed by a moderator who did not make the original decision.</p>
+
+    {% for action in appealable_actions %}
+      <article class="post-card">
+        <p class="small text-secondary">{{ action.get_action_display }} · {{ action.created_at|date:'j M Y, H:i' }}</p>
+        {% if action.reason %}<p>{{ action.reason }}</p>{% endif %}
+        <form method="POST" action="{% url 'moderation:appeal_submit' %}">
+          {% csrf_token %}
+          <input type="hidden" name="action_id" value="{{ action.pk }}">
+          <label class="form-label" for="appeal-{{ action.pk }}">Tell us why you think the decision should be reviewed</label>
+          <textarea class="form-control mb-2" id="appeal-{{ action.pk }}" name="statement" maxlength="1000" rows="3" required></textarea>
+          <button class="btn btn-sm btn-primary" type="submit">Submit appeal</button>
+        </form>
+      </article>
+    {% empty %}
+      <p class="empty-state">You have no moderation actions available to appeal.</p>
+    {% endfor %}
+
+    <section class="mt-4" aria-labelledby="appeal-history-heading">
+      <h2 class="h5" id="appeal-history-heading">Your appeal history</h2>
+      {% for appeal in appeals %}
+        <article class="post-card">
+          <p class="mb-1">{{ appeal.action.get_action_display }} · {{ appeal.get_status_display }}</p>
+          <p class="small text-secondary">Submitted {{ appeal.created_at|date:'j M Y, H:i' }}</p>
+          <p>{{ appeal.statement }}</p>
+          {% if appeal.resolution_reason %}<p class="small">Review outcome: {{ appeal.resolution_reason }}</p>{% endif %}
+        </article>
+      {% empty %}
+        <p class="text-secondary">No appeals submitted.</p>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

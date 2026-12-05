@@ -52,6 +52,7 @@ class ModAction(models.Model):
         REMOVE_POST = 'remove_post', 'Removed post'
         RESTORE_POST = 'restore_post', 'Restored post'
         REMOVE_COMMENT = 'remove_comment', 'Removed comment'
+        RESTORE_COMMENT = 'restore_comment', 'Restored comment'
         WARN_USER = 'warn_user', 'Warned user'
         SUSPEND_USER = 'suspend_user', 'Suspended user'
         UNSUSPEND_USER = 'unsuspend_user', 'Lifted suspension'
@@ -78,6 +79,38 @@ class ModAction(models.Model):
 
     def __str__(self):
         return '%s by %s' % (self.action, self.actor)
+
+
+class ModerationAppeal(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Awaiting review'
+        UPHELD = 'upheld', 'Decision upheld'
+        REVERSED = 'reversed', 'Decision reversed'
+
+    action = models.OneToOneField(
+        ModAction, on_delete=models.CASCADE, related_name='appeal'
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='moderation_appeals',
+    )
+    statement = models.CharField(max_length=1000)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='moderation_appeals_reviewed',
+    )
+    resolution_reason = models.CharField(max_length=1000, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return 'Appeal #%s (%s)' % (self.pk, self.status)
 
 
 class UserBan(models.Model):
