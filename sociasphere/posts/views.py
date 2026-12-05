@@ -273,8 +273,6 @@ def edit_post(request, pk):
 @rate_limit(20, 3600, 'posts:delete')
 @transaction.atomic
 def delete_post(request, pk):
-    from core.storage import delete_file
-
     post = get_object_or_404(Post, id=pk)
     if post.user_id != request.user.id:
         raise PermissionDenied
@@ -285,17 +283,22 @@ def delete_post(request, pk):
             repost_count=Greatest(F('repost_count') - 1, Value(0))
         )
 
-    image_paths = [item.image.name for item in post.images.all()]
-    video_path = post.video.video.name if hasattr(post, 'video') else None
     author_id = post.user_id
     community = post.community
 
-    post.delete()
+    # QuerySet cascades do not emit post_delete for dependent rows. Remove
+    # their files explicitly before deleting so bulk and cascade semantics are
+    # predictable on every database backend.
+    image_paths = list(post.images.values_list('image', flat=True))
+    video_path = getattr(getattr(post, 'video', None), 'video', None)
+    video_name = getattr(video_path, 'name', '')
+    from core.storage import delete_file
 
     for path in image_paths:
         delete_file(path)
-    if video_path:
-        delete_file(video_path)
+    if video_name:
+        delete_file(video_name)
+    post.delete()
 
     refresh_post_count(author_id)
     if community is not None:

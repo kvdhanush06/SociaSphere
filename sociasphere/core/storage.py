@@ -36,7 +36,8 @@ def make_variants(field_file, variant):
             if image.mode not in ('RGB', 'RGBA'):
                 image = image.convert('RGBA' if 'transparency' in image.info else 'RGB')
             if image.width <= width:
-                image.save(default_storage.open(name, 'wb'), format=image.format or 'JPEG')
+                with default_storage.open(name, 'wb') as output:
+                    image.save(output, format=image.format or 'JPEG')
                 return name
             ratio = width / float(image.width)
             resized = image.resize(
@@ -44,9 +45,17 @@ def make_variants(field_file, variant):
                 Image.LANCZOS,
             )
             fmt = image.format if image.format in ('PNG', 'GIF', 'WEBP') else 'JPEG'
-            resized.save(default_storage.open(name, 'wb'), format=fmt)
+            with default_storage.open(name, 'wb') as output:
+                resized.save(output, format=fmt)
     except (UnidentifiedImageError, OSError, ValueError):
         return None
+    finally:
+        # Pillow does not own or close a file object supplied by Django's
+        # FieldFile. Close it here so Windows can replace/delete the source.
+        try:
+            field_file.close()
+        except (AttributeError, OSError, ValueError):
+            pass
     return name
 
 

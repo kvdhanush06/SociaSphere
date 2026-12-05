@@ -10,6 +10,7 @@ validate_tenor_url = URLValidator(
     message='Only Tenor GIF links can be attached.',
 )
 
+
 EDIT_HISTORY_RETENTION_DAYS = 30
 
 
@@ -103,12 +104,29 @@ class PostImage(models.Model):
             models.UniqueConstraint(fields=['post', 'order'], name='uniq_post_image_order'),
         ]
 
+    def delete(self, *args, **kwargs):
+        image_name = self.image.name
+        result = super().delete(*args, **kwargs)
+        if image_name:
+            from core.storage import delete_file
+
+            delete_file(image_name)
+        return result
 
 class PostVideo(models.Model):
     post = models.OneToOneField(
         Post, on_delete=models.CASCADE, related_name='video', null=True, blank=True
     )
     video = models.FileField(upload_to='post_videos/', validators=[validate_video_upload])
+
+    def delete(self, *args, **kwargs):
+        video_name = self.video.name
+        result = super().delete(*args, **kwargs)
+        if video_name:
+            from core.storage import delete_file
+
+            delete_file(video_name)
+        return result
 
     def __str__(self):
         return 'Video on post %s' % self.post_id
