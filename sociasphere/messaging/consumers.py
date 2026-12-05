@@ -18,7 +18,7 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
 
         self.user = user
         self.conversation_id = int(self.scope['url_route']['kwargs']['conversation_id'])
-        self.group_name = 'conversation:%s' % self.conversation_id
+        self.group_name = 'conversation_%s' % self.conversation_id
 
         if not await self._is_member():
             await self.close(code=4403)

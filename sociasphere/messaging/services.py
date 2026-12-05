@@ -315,7 +315,7 @@ def broadcast(conversation_id, payload):
         if channel_layer is None:
             return
         async_to_sync(channel_layer.group_send)(
-            'conversation:%s' % conversation_id,
+            'conversation_%s' % conversation_id,
             {'type': 'chat.event', 'payload': payload},
         )
     except Exception:

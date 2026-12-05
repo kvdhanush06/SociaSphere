@@ -178,13 +178,6 @@ def thread(request, pk):
         raise PermissionDenied
     if conversation.request_status == Conversation.RequestStatus.DECLINED:
         raise Http404
-    if (
-        conversation.kind == Conversation.Kind.DIRECT
-        and conversation.request_status == Conversation.RequestStatus.PENDING
-        and conversation.request_sender_id != request.user.pk
-    ):
-        raise Http404
-
     is_pending_request = (
         conversation.kind == Conversation.Kind.DIRECT
         and conversation.request_status == Conversation.RequestStatus.PENDING
