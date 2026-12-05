@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}{{ post.user.username }}: {{ post.body|truncatechars:60 }}{% endblock %}
+{% block meta_description %}{{ post.body|truncatechars:160 }}{% endblock %}
+{% block meta %}{% include 'seo/meta.html' %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <article class="post-card">
+      <h1 class="visually-hidden">Post by {{ post.user.username }}</h1>
+      {% include 'posts/includes/post_body.html' %}
+    </article>
+
+    <section aria-label="Comments">
+      <h2 class="h5 mb-3">{{ post.comment_count }} comment{{ post.comment_count|pluralize }}</h2>
+
+      {% if user.is_authenticated %}
+        <form method="POST" action="{% url 'posts:comment_create' post.pk %}" class="post-card" id="comment-form">
+          {% csrf_token %}
+          <label class="visually-hidden" for="comment-body">Add a comment</label>
+          <textarea class="form-control" id="comment-body" name="body" rows="2" maxlength="1000"
+                    placeholder="Add a comment" required></textarea>
+          <input type="hidden" name="parent" id="comment-parent" value="">
+          <p class="small text-secondary mt-1 mb-2 d-none" id="reply-hint">
+            Replying to <span id="reply-author"></span>
+            <button type="button" class="btn btn-link btn-sm p-0" id="cancel-reply">Cancel</button>
+          </p>
+          <button type="submit" class="btn btn-primary btn-sm">Comment</button>
+        </form>
+      {% endif %}
+
+      {% if pending_comments %}
+        <h3 class="h6 mt-4">Hidden until approved</h3>
+        {% for comment in pending_comments %}
+          {% include 'posts/includes/comment.html' %}
+        {% endfor %}
+      {% endif %}
+
+      <div class="d-flex gap-2 my-3" role="group" aria-label="Sort comments">
+        {% for value, label in sorts %}
+          <a class="btn btn-sm {% if sort == value %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+             href="{% url 'posts:detail' post.pk %}?sort={{ value }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+
+      {% for comment in comments %}
+        {% include 'posts/includes/comment.html' %}
+      {% empty %}
+        <p class="text-secondary">No comments yet.</p>
+      {% endfor %}
+
+      {% if has_next %}
+        <div hx-get="{% url 'posts:detail' post.pk %}?sort={{ sort }}&cursor={{ next_cursor|urlencode }}"
+             hx-trigger="revealed" hx-swap="outerHTML">
+          <div class="skeleton skeleton-card" aria-hidden="true"></div>
+          <span class="visually-hidden">Loading more comments</span>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ CSP_NONCE }}">
+  document.addEventListener('DOMContentLoaded', function () {
+    var parentField = document.getElementById('comment-parent');
+    var hint = document.getElementById('reply-hint');
+    var authorLabel = document.getElementById('reply-author');
+
+    document.querySelectorAll('.js-reply-to').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (!parentField) { return; }
+        parentField.value = button.dataset.target;
+        if (authorLabel) { authorLabel.textContent = '@' + button.dataset.author; }
+        if (hint) { hint.classList.remove('d-none'); }
+        var body = document.getElementById('comment-body');
+        if (body) { body.focus(); }
+      });
+    });
+
+    var cancel = document.getElementById('cancel-reply');
+    if (cancel) {
+      cancel.addEventListener('click', function () {
+        parentField.value = '';
+        hint.classList.add('d-none');
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% load socia %}
+<div class="comment-item" id="comment-{{ comment.pk }}">
+  <div class="d-flex gap-2">
+    {% avatar_url comment.author as avatar %}
+    <img src="{{ avatar }}" class="avatar-sm" width="32" height="32" alt="">
+    <div class="flex-grow-1">
+      {% if comment.is_deleted %}
+        <p class="text-secondary fst-italic mb-0">Comment deleted.</p>
+      {% else %}
+        <p class="small mb-1">
+          <a class="fw-semibold" href="{% url 'accounts:profile' comment.author.username %}">{{ comment.author.username }}</a>
+          <span class="text-secondary ms-1">{{ comment.created_at|timeago }}</span>
+          {% if comment.is_pending %}
+            <span class="badge text-bg-warning ms-1">waiting for approval</span>
+          {% endif %}
+        </p>
+
+        <div class="comment-body mb-1">{{ comment.body|rich_body }}</div>
+
+        <div class="post-actions">
+          {% if user.is_authenticated %}
+            <form method="POST" action="{% url 'posts:comment_like' comment.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-link p-0 me-2">
+                <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                <span>{{ comment.like_count }}</span>
+                <span class="visually-hidden">likes</span>
+              </button>
+            </form>
+
+            <button type="button" class="btn btn-sm btn-link p-0 me-2 js-reply-to"
+                    data-target="{{ comment.pk }}" data-author="{{ comment.author.username }}">
+              Reply
+            </button>
+
+            {% if comment.author_id == user.id %}
+              <a class="btn btn-sm btn-link p-0 me-2" href="{% url 'posts:comment_edit' comment.pk %}">Edit</a>
+              <form method="POST" action="{% url 'posts:comment_delete' comment.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-link p-0 text-danger">Delete</button>
+              </form>
+            {% elif post.user_id == user.id and comment.is_pending %}
+              <form method="POST" action="{% url 'posts:comment_approve' comment.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-link p-0">Approve</button>
+              </form>
+            {% endif %}
+
+            {% if comment.likes.count %}
+              <a class="btn btn-sm btn-link p-0" href="{% url 'posts:comment_likes' comment.pk %}">
+                <span class="visually-hidden">Who liked this comment</span>
+                <i class="fa-solid fa-list" aria-hidden="true"></i>
+              </a>
+            {% endif %}
+
+            <form method="POST" action="{% url 'moderation:report' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="target_type" value="comment">
+              <input type="hidden" name="target_id" value="{{ comment.pk }}">
+              <input type="hidden" name="reason" value="abuse">
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="btn btn-sm btn-link p-0">Report</button>
+            </form>
+          {% endif %}
+        </div>
+
+        {% if comment.replies.all %}
+          <div class="comment-thread mt-2">
+            {% for reply in comment.replies.all %}
+              {% include 'posts/includes/comment.html' with comment=reply %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>

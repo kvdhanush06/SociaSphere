@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Inbox{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h1 class="h4 mb-0">Messages</h1>
+      {% if archived %}
+        <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'messaging:inbox' %}">Back to inbox</a>
+      {% else %}
+        <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'messaging:inbox' %}?archived=1">Archived</a>
+      {% endif %}
+    </div>
+
+    {% if user.is_authenticated %}
+      <button class="btn btn-sm btn-primary mb-3" type="button" data-bs-toggle="modal"
+              data-bs-target="#new-group" aria-haspopup="dialog">
+        <i class="fa-solid fa-user-group me-1" aria-hidden="true"></i>New group
+      </button>
+
+      <div class="modal fade" id="new-group" tabindex="-1" role="dialog"
+           aria-labelledby="new-group-title" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+          <div class="modal-content">
+            <form method="POST" action="{% url 'messaging:create_group' %}">
+              {% csrf_token %}
+              <div class="modal-header">
+                <h2 class="modal-title h5" id="new-group-title">New group</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-3">
+                  <label class="form-label" for="group-title">Group name</label>
+                  <input class="form-control" id="group-title" name="title" maxlength="100" required>
+                </div>
+                <div>
+                  <label class="form-label" for="group-members">Members</label>
+                  <input class="form-control" id="group-members" name="members" maxlength="500"
+                         placeholder="usernames, separated by spaces">
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <ul class="list-unstyled">
+      {% for item in conversations %}
+        <li class="post-card d-flex align-items-center gap-2">
+          {% if item.other %}
+            {% avatar_url item.other as avatar %}
+            <img src="{{ avatar }}" class="avatar-sm" width="44" height="44" alt="">
+          {% else %}
+            <span class="avatar-sm d-inline-flex align-items-center justify-content-center bg-secondary text-white"
+                  aria-hidden="true"><i class="fa-solid fa-users"></i></span>
+          {% endif %}
+
+          <div class="flex-grow-1">
+            <a class="fw-semibold" href="{% url 'messaging:thread' item.conversation.pk %}">
+              {% if item.other %}{{ item.other.username }}{% else %}{{ item.conversation.title }}{% endif %}
+            </a>
+            <p class="small text-secondary mb-0">
+              {{ item.last_message|default:"No messages yet"|truncatechars:70 }}
+            </p>
+          </div>
+
+          <div class="text-end">
+            {% if item.unread %}
+              <span class="badge text-bg-primary">{{ item.unread }}</span>
+            {% endif %}
+            {% if item.muted %}
+              <i class="fa-solid fa-bell-slash text-secondary" aria-hidden="true"></i>
+              <span class="visually-hidden">Muted</span>
+            {% endif %}
+          </div>
+
+          <form method="POST" action="{% url 'messaging:set_flag' item.conversation.pk 'is_archived' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-link" title="Archive">
+              <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+              <span class="visually-hidden">Archive</span>
+            </button>
+          </form>
+        </li>
+      {% empty %}
+        <li class="empty-state">
+          {% if archived %}Nothing archived.{% else %}No conversations yet.{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

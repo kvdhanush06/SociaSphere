@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Delete your account{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <h1 class="h4 mb-3">Delete your account</h1>
+
+    {% if pending %}
+      <div class="post-card">
+        <p>
+          Deletion is scheduled for <strong>{{ pending.effective_at|date:'j M Y' }}</strong>.
+          Sign in before then and use the button below to cancel it.
+        </p>
+        <form method="POST" action="{% url 'privacy:cancel_deletion' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary">Cancel deletion</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="post-card">
+        <p>
+          Your profile, posts, comments, messages and follow relationships are removed
+          {{ grace_days }} days after you confirm. Download your data first if you want a copy.
+        </p>
+
+        <form method="POST" action="{% url 'privacy:export' %}" class="d-inline mb-3">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Download my data</button>
+        </form>
+
+        <form method="POST">
+          {% csrf_token %}
+          <div class="mb-2">
+            <label class="form-label" for="confirm">Type DELETE to confirm</label>
+            <input class="form-control" type="text" id="confirm" name="confirm" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Your password</label>
+            <input class="form-control" type="password" id="password" name="password"
+                   autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn btn-danger">Delete my account</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

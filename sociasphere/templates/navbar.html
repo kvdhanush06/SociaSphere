@@ -1,0 +1,82 @@
+{% load static %}
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="{% url 'feeds:home' %}">{{ SITE_NAME }}</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar-main"
+            aria-controls="navbar-main" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="navbar-main">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item"><a class="nav-link" href="{% url 'feeds:home' %}">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'feeds:explore' %}">Explore</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'feeds:trending' %}">Trending</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'communities:directory' %}">Communities</a></li>
+        <li class="nav-item">
+          <a class="nav-link" href="{% url 'discovery:search' %}">Search</a>
+        </li>
+      </ul>
+
+      {% if user.is_authenticated %}
+        <form class="d-flex me-2" role="search" action="{% url 'discovery:search' %}" method="get">
+          <label class="visually-hidden" for="nav-search">Search {{ SITE_NAME }}</label>
+          <input class="form-control form-control-sm" id="nav-search" type="search" name="q"
+                 placeholder="Search" maxlength="80" autocomplete="off">
+        </form>
+
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item">
+            <a class="nav-link position-relative" href="{% url 'messaging:inbox' %}">
+              <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+              <span class="visually-hidden">Messages</span>
+              {% if unread_messages %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ unread_messages }}</span>
+              {% endif %}
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link position-relative" href="{% url 'notifications:list' %}">
+              <i class="fa-solid fa-bell" aria-hidden="true"></i>
+              <span class="visually-hidden">Notifications</span>
+              <span id="notif-badge"
+                    class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger js-notif-badge {% if not unread_notifications %}d-none{% endif %}">{{ unread_notifications|default:0 }}</span>
+            </a>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle p-0" href="#" role="button" data-bs-toggle="dropdown"
+               aria-expanded="false" aria-label="Account menu">
+              {% if user.profile.profile_image %}
+                <img src="{{ user.profile.profile_image.url }}" class="rounded-circle" width="30" height="30" alt="">
+              {% else %}
+                <img src="{% static 'images/default_profile_pic.png' %}" class="rounded-circle" width="30" height="30" alt="">
+              {% endif %}
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="{% url 'accounts:profile' user.username %}">Your profile</a></li>
+              <li><a class="dropdown-item" href="{% url 'posts:drafts' %}">Drafts</a></li>
+              <li><a class="dropdown-item" href="{% url 'accounts:settings' %}">Settings</a></li>
+              <li><a class="dropdown-item" href="{% url 'graphs:relationships' %}">Blocked and muted</a></li>
+              <li><a class="dropdown-item" href="{% url 'graphs:requests' %}">Follow requests</a></li>
+              {% if user.profile.can_moderate %}
+                <li><a class="dropdown-item" href="{% url 'moderation:panel' %}">Moderation</a></li>
+              {% endif %}
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="POST" action="{% url 'accounts:logout' %}">
+                  {% csrf_token %}
+                  <button type="submit" class="dropdown-item">Log out</button>
+                </form>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      {% else %}
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="{% url 'accounts:login' %}">Log in</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'accounts:register' %}">Register</a></li>
+        </ul>
+      {% endif %}
+    </div>
+  </div>
+</nav>

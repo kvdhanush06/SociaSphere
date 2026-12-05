@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Search messages{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h1 class="h4 mb-3">Search your messages</h1>
+
+    <form method="GET" class="post-card" role="search">
+      <label class="visually-hidden" for="q">Search</label>
+      <input class="form-control" type="search" id="q" name="q" value="{{ query }}" maxlength="100"
+             placeholder="Search messages" minlength="2">
+      <button type="submit" class="btn btn-sm btn-primary mt-2">Search</button>
+    </form>
+
+    {% if query %}
+      <ul class="list-unstyled">
+        {% for message in results %}
+          <li class="post-card">
+            <p class="small text-secondary mb-1">
+              {{ message.sender.username }} in
+              <a href="{% url 'messaging:thread' message.conversation_id %}">a conversation</a>
+              <span class="ms-2">{{ message.created_at|date:'j M Y' }}</span>
+            </p>
+            <p class="mb-0">{{ message.body|truncatechars:200 }}</p>
+          </li>
+        {% empty %}
+          <li class="empty-state">No matches in your conversations.</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

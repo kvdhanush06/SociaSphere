@@ -1,14 +1,42 @@
-.vscode/
-venv/
+# Bytecode
 __pycache__/
 *.py[cod]
+
+# Virtualenvs
+venv/
+.venv/
+env/
+
+# Local databases (never commit these, see docs/SECURITY_AUDIT.md)
 *.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+db.sqlite3
+
+# Uploaded and collected media
 media/
 staticfiles/
+
+# Secrets
 .env
 .env.*
 !.env.example
 
+# Logs and local scratch
+*.log
+daphne.log
+.coverage
+htmlcov/
+
+# Editors and agent tooling
+.vscode/
+.idea/
+.kilo/
+.freebuff/
+.opencode/
+
+# Demo assets kept out of the tree
 Sociasphere1.png
 Sociasphere2.png
 Sociasphere3.png

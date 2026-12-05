@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}{{ profile.user.username }}{% endblock %}
+{% block meta_description %}{{ profile.profile_bio|truncatechars:160|default:'Profile on SociaSphere' }}{% endblock %}
+{% block meta %}{% include 'seo/meta.html' %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    {% if profile.cover_image %}
+      <img src="{{ profile.cover_image.url }}" class="profile-cover mb-3" alt="">
+    {% endif %}
+
+    <header class="d-flex gap-3 align-items-start mb-3">
+      {% avatar_url profile.user as avatar %}
+      <img src="{{ avatar }}" class="avatar-xl" alt="">
+      <div class="flex-grow-1">
+        <h1 class="h3 mb-0">
+          {{ profile.user.get_full_name|default:profile.user.username }}
+          {% if profile.is_verified %}
+            <i class="fa-solid fa-circle-check verified-badge" aria-hidden="true"></i>
+            <span class="visually-hidden">Verified</span>
+          {% endif %}
+        </h1>
+        <p class="text-secondary mb-1">@{{ profile.user.username }}</p>
+        {% if profile.location %}<p class="small mb-1">{{ profile.location }}</p>{% endif %}
+        <p class="small text-secondary mb-1">Joined {{ profile.user.date_joined|date:'F Y' }}</p>
+
+        <ul class="list-inline small mb-2">
+          <li class="list-inline-item"><a href="{% url 'accounts:followers' profile.user.username %}">{{ profile.follower_count }} followers</a></li>
+          <li class="list-inline-item"><a href="{% url 'accounts:following' profile.user.username %}">{{ profile.following_count }} following</a></li>
+          <li class="list-inline-item">{{ profile.post_count }} posts</li>
+        </ul>
+
+        <ul class="tag-list mb-2">
+          {% for link in profile.homepage_links %}
+            <li><a class="btn btn-sm btn-outline-secondary" href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link|truncatechars:30 }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </header>
+
+    {% if profile.profile_bio %}
+      <p class="post-body mb-3">{{ profile.profile_bio|rich_body }}</p>
+    {% endif %}
+
+    {% if profile.skill_list %}
+      <ul class="tag-list mb-3">
+        {% for skill in profile.skill_list %}
+          <li><span class="badge text-bg-light border">{{ skill }}</span></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if user.is_authenticated and user.id != profile.user_id %}
+      <div class="post-actions mb-3">
+        {% if is_following %}
+          <form method="POST" action="{% url 'graphs:unfollow' profile.user_id %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Unfollow</button>
+          </form>
+        {% elif has_requested %}
+          <button class="btn btn-sm btn-outline-secondary" disabled>Request sent</button>
+        {% else %}
+          <form method="POST" action="{% url 'graphs:follow' profile.user_id %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="btn btn-sm btn-primary">Follow</button>
+          </form>
+        {% endif %}
+
+        <form method="POST" action="{% url 'messaging:start' profile.user_id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Message</button>
+        </form>
+
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                  data-bs-toggle="dropdown" aria-expanded="false" aria-label="More">
+            <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li>
+              <form method="POST" action="{% url 'graphs:mute' profile.user_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="dropdown-item">Mute</button>
+              </form>
+            </li>
+            <li>
+              <form method="POST" action="{% url 'graphs:restrict' profile.user_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="dropdown-item">Restrict</button>
+              </form>
+            </li>
+            <li>
+              <form method="POST" action="{% url 'graphs:close_friend_add' profile.user_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="dropdown-item">Add to close friends</button>
+              </form>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="POST" action="{% url 'moderation:report' %}">
+                {% csrf_token %}
+                <input type="hidden" name="target_type" value="user">
+                <input type="hidden" name="target_id" value="{{ profile.user_id }}">
+                <input type="hidden" name="reason" value="abuse">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="dropdown-item">Report this account</button>
+              </form>
+            </li>
+            <li>
+              <form method="POST" action="{% url 'graphs:block' profile.user_id %}" data-confirm="Block this account?">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="dropdown-item text-danger">Block</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    {% elif user.id == profile.user_id %}
+      <p class="mb-3">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'accounts:settings' %}">Edit profile</a>
+      </p>
+    {% endif %}
+
+    {% if pinned %}
+      <h2 class="h6">Pinned</h2>
+      <div data-feed-post="{{ pinned.pk }}">
+        {% include 'posts/includes/post_card.html' %}
+      </div>
+    {% endif %}
+
+    {% if featured %}
+      <h2 class="h6">Featured</h2>
+      {% for post in featured %}
+        {% include 'posts/includes/post_card.html' %}
+      {% endfor %}
+    {% endif %}
+
+    <nav class="nav nav-tabs my-3" role="tablist" aria-label="Profile sections">
+      {% for value, label in profile_tabs %}
+        <a class="nav-link {% if tab == value %}active{% endif %}"
+           href="{% url 'accounts:profile' profile.user.username %}?tab={{ value }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if tab == 'activity' %}
+      {% for comment in comments %}
+        <div class="post-card">
+          <p class="small text-secondary mb-1">
+            <a href="{% url 'posts:detail' comment.post_id %}">on a post by @{{ comment.post.user.username }}</a>
+            <span class="ms-2">{{ comment.created_at|timeago }}</span>
+          </p>
+          <div>{{ comment.body|rich_body }}</div>
+        </div>
+      {% empty %}
+        <p class="empty-state">No recent activity.</p>
+      {% endfor %}
+    {% else %}
+      {% include 'feeds/_feed_page.html' %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

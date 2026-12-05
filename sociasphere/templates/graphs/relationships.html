@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Blocked and muted{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">Relationships</h1>
+
+    <section class="post-card" aria-labelledby="blocked-heading">
+      <h2 class="h6" id="blocked-heading">Blocked</h2>
+      <p class="small text-secondary">You will not see each other's content, and you cannot message.</p>
+      <ul class="list-unstyled mb-0">
+        {% for edge in blocked %}
+          <li class="d-flex align-items-center gap-2 border-bottom py-1">
+            {% avatar_url edge.blocked as avatar %}
+            <img src="{{ avatar }}" width="32" height="32" class="avatar-sm" alt="">
+            <a class="flex-grow-1" href="{% url 'accounts:profile' edge.blocked.username %}">{{ edge.blocked.username }}</a>
+            <form method="POST" action="{% url 'graphs:unblock' edge.blocked_id %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Unblock</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="small text-secondary mb-0">Nobody blocked.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="post-card" aria-labelledby="muted-heading">
+      <h2 class="h6" id="muted-heading">Muted</h2>
+      <p class="small text-secondary">Their posts are hidden from your feeds. They are not told.</p>
+      <ul class="list-unstyled mb-0">
+        {% for edge in muted %}
+          <li class="d-flex align-items-center gap-2 border-bottom py-1">
+            {% avatar_url edge.muted as avatar %}
+            <img src="{{ avatar }}" width="32" height="32" class="avatar-sm" alt="">
+            <a class="flex-grow-1" href="{% url 'accounts:profile' edge.muted.username %}">{{ edge.muted.username }}</a>
+            <form method="POST" action="{% url 'graphs:unmute' edge.muted_id %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Unmute</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="small text-secondary mb-0">Nobody muted.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="post-card" aria-labelledby="restricted-heading">
+      <h2 class="h6" id="restricted-heading">Restricted</h2>
+      <p class="small text-secondary">Their comments on your posts arrive hidden until you approve them.</p>
+      <ul class="list-unstyled mb-0">
+        {% for edge in restricted %}
+          <li class="d-flex align-items-center gap-2 border-bottom py-1">
+            {% avatar_url edge.restricted as avatar %}
+            <img src="{{ avatar }}" width="32" height="32" class="avatar-sm" alt="">
+            <a class="flex-grow-1" href="{% url 'accounts:profile' edge.restricted.username %}">{{ edge.restricted.username }}</a>
+            <form method="POST" action="{% url 'graphs:unrestrict' edge.restricted_id %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Remove restriction</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="small text-secondary mb-0">Nobody restricted.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="post-card" aria-labelledby="close-heading">
+      <h2 class="h6" id="close-heading">Close friends</h2>
+      <p class="small text-secondary">They can see posts you limit to close friends.</p>
+      <ul class="list-unstyled mb-0">
+        {% for edge in close_friends %}
+          <li class="d-flex align-items-center gap-2 border-bottom py-1">
+            {% avatar_url edge.friend as avatar %}
+            <img src="{{ avatar }}" width="32" height="32" class="avatar-sm" alt="">
+            <a class="flex-grow-1" href="{% url 'accounts:profile' edge.friend.username %}">{{ edge.friend.username }}</a>
+            <form method="POST" action="{% url 'graphs:close_friend_remove' edge.friend_id %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Remove</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="small text-secondary mb-0">Nobody added yet.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

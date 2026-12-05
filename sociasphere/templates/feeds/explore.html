@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Explore{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, follow">
+{% endblock %}
+
+{% block content %}
+<div class="socia-layout">
+  <section aria-label="Explore">
+    <h1 class="h4 mb-3">Explore</h1>
+    <p class="small text-secondary">Public posts, ordered by engagement with a recency weight.</p>
+
+    <div id="feed">
+      {% include 'feeds/_feed_page.html' %}
+    </div>
+
+    {% include 'feeds/_empty.html' %}
+  </section>
+
+  {% if suggestions %}
+    <aside class="socia-rail" aria-label="Suggested accounts">
+      <div class="post-card">
+        <h2 class="h6">People you may know</h2>
+        <ul class="list-unstyled mb-0">
+          {% for person in suggestions %}
+            <li class="d-flex align-items-center gap-2 mb-2">
+              {% avatar_url person.user as avatar %}
+              <img src="{{ avatar }}" class="avatar-sm" width="40" height="40" alt="">
+              <a class="small flex-grow-1" href="{% url 'accounts:profile' person.user.username %}">{{ person.user.username }}</a>
+              <form method="POST" action="{% url 'graphs:follow' person.user_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Follow</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </aside>
+  {% endif %}
+</div>
+{% endblock %}

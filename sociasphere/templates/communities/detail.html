@@ -1,0 +1,275 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}{{ community.name }}{% endblock %}
+{% block meta_description %}{{ community.description|truncatechars:160 }}{% endblock %}
+{% block meta %}{% if community.is_public %}{% include 'seo/meta.html' %}{% else %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    {% if community.cover_image %}
+      <img src="{{ community.cover_image.url }}" class="profile-cover mb-3" alt="">
+    {% endif %}
+
+    <header class="d-flex gap-3 align-items-start mb-3">
+      {% if community.avatar %}
+        <img src="{{ community.avatar.url }}" class="avatar-xl" alt="">
+      {% else %}
+        <span class="avatar-xl d-inline-flex align-items-center justify-content-center bg-secondary text-white"
+              aria-hidden="true"><i class="fa-solid fa-people-group"></i></span>
+      {% endif %}
+      <div class="flex-grow-1">
+        <h1 class="h3 mb-0">
+          {{ community.name }}
+          {% if not community.is_public %}
+            <i class="fa-solid fa-lock text-secondary" aria-hidden="true"></i>
+            <span class="visually-hidden">Private community</span>
+          {% endif %}
+        </h1>
+        <p class="small text-secondary mb-1">
+          {{ community.member_count }} members, {{ community.post_count }} posts
+        </p>
+        {% if community.description %}
+          <p class="small mb-2">{{ community.description|truncatechars:280 }}</p>
+        {% endif %}
+
+        {% if user.is_authenticated %}
+          <div class="post-actions">
+            {% if my_role %}
+              {% if my_role == 'owner' or my_role == 'moderator' %}
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'communities:edit' community.slug %}">Edit</a>
+              {% endif %}
+              <form method="POST" action="{% url 'communities:leave' community.slug %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Leave</button>
+              </form>
+            {% else %}
+              <form method="POST" action="{% url 'communities:join' community.slug %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn btn-sm btn-primary">
+                  {% if community.is_public %}Join{% else %}Request to join{% endif %}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </header>
+
+    <nav class="nav nav-tabs my-3" role="tablist" aria-label="Community sections">
+      {% for value, label in community_tabs %}
+        <a class="nav-link {% if tab == value %}active{% endif %}"
+           href="{% url 'communities:detail' community.slug %}?tab={{ value }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if tab == 'feed' %}
+      {% if my_role %}
+        <form method="POST" action="{% url 'posts:create' %}" enctype="multipart/form-data" class="post-card">
+          {% csrf_token %}
+          <input type="hidden" name="community_id" value="{{ community.pk }}">
+          <label class="visually-hidden" for="community-post">Write a post in this community</label>
+          <textarea class="form-control" id="community-post" name="body" rows="2" maxlength="2000"
+                    placeholder="Post to {{ community.name }}" required></textarea>
+          <div class="d-flex gap-2 mt-2">
+            <label class="visually-hidden" for="community-visibility">Who can see this</label>
+            <select class="form-select form-select-sm w-auto" id="community-visibility" name="visibility">
+              <option value="public">Public</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary ms-auto">Post</button>
+          </div>
+        </form>
+      {% endif %}
+
+      <div id="feed">
+        {% include 'feeds/_feed_page.html' %}
+      </div>
+      {% include 'feeds/_empty.html' %}
+
+    {% elif tab == 'rules' %}
+      <ol class="ps-3">
+        {% for rule in rules %}
+          <li class="mb-2">{{ rule.text }}</li>
+        {% empty %}
+          <li class="text-secondary">No rules posted.</li>
+        {% endfor %}
+      </ol>
+
+      {% if my_role == 'owner' or my_role == 'moderator' %}
+        <form method="POST" action="{% url 'communities:add_rule' community.slug %}" class="d-flex gap-2 mt-3">
+          {% csrf_token %}
+          <label class="visually-hidden" for="rule-text">New rule</label>
+          <input class="form-control" id="rule-text" name="text" maxlength="300" placeholder="Add a rule" required>
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Add</button>
+        </form>
+      {% endif %}
+
+    {% elif tab == 'events' %}
+      <ul class="list-unstyled">
+        {% for event in events %}
+          <li class="post-card">
+            <h2 class="h6">{{ event.title }}</h2>
+            <p class="small text-secondary mb-1">
+              {{ event.starts_at|date:'j M Y, H:i' }}
+              {% if event.ends_at %} to {{ event.ends_at|date:'j M Y, H:i' }}{% endif %}
+            </p>
+            {% if event.description %}<p class="small mb-1">{{ event.description }}</p>{% endif %}
+            {% if my_role == 'owner' or my_role == 'moderator' %}
+              <div class="post-actions">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'communities:edit_event' community.slug event.pk %}">Edit</a>
+                <form method="POST" action="{% url 'communities:delete_event' community.slug event.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.path }}?tab=events">
+                  <button type="submit" class="btn btn-sm btn-link text-danger">Delete</button>
+                </form>
+              </div>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="empty-state">No events scheduled.</li>
+        {% endfor %}
+      </ul>
+
+      {% if my_role == 'owner' or my_role == 'moderator' %}
+        <form method="POST" action="{% url 'communities:add_event' community.slug %}" class="post-card">
+          {% csrf_token %}
+          <h2 class="h6">Add an event</h2>
+          <label class="visually-hidden" for="event-title">Title</label>
+          <input class="form-control mb-2" id="event-title" name="title" maxlength="200" placeholder="Title" required>
+          <label class="visually-hidden" for="event-description">Description</label>
+          <textarea class="form-control mb-2" id="event-description" name="description" rows="2" placeholder="Description"></textarea>
+          <div class="row g-2">
+            <div class="col-sm-6">
+              <label class="form-label" for="event-start">Starts</label>
+              <input class="form-control" type="datetime-local" id="event-start" name="starts_at" required>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="event-end">Ends</label>
+              <input class="form-control" type="datetime-local" id="event-end" name="ends_at">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-sm btn-primary mt-2">Schedule</button>
+        </form>
+      {% endif %}
+
+    {% elif tab == 'resources' %}
+      <ul class="list-unstyled">
+        {% for resource in resources %}
+          <li class="post-card d-flex align-items-center gap-2">
+            <div class="flex-grow-1">
+              <a href="{{ resource.url|safe_http_url }}" target="_blank" rel="noopener noreferrer"
+                 class="fw-semibold">{{ resource.title }}</a>
+              {% if resource.note %}<p class="small text-secondary mb-0">{{ resource.note }}</p>{% endif %}
+            </div>
+            {% if my_role == 'owner' or my_role == 'moderator' %}
+              <form method="POST" action="{% url 'communities:delete_resource' community.slug resource.pk %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}?tab=resources">
+                <button type="submit" class="btn btn-sm btn-link text-danger">Remove</button>
+              </form>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="empty-state">No resources shared yet.</li>
+        {% endfor %}
+      </ul>
+
+      {% if my_role == 'owner' or my_role == 'moderator' %}
+        <form method="POST" action="{% url 'communities:add_resource' community.slug %}" class="post-card">
+          {% csrf_token %}
+          <h2 class="h6">Add a resource</h2>
+          <label class="visually-hidden" for="resource-title">Title</label>
+          <input class="form-control mb-2" id="resource-title" name="title" maxlength="200" placeholder="Title" required>
+          <label class="visually-hidden" for="resource-url">Link</label>
+          <input class="form-control mb-2" type="url" id="resource-url" name="url" placeholder="https://" required>
+          <label class="visually-hidden" for="resource-note">Note</label>
+          <input class="form-control mb-2" id="resource-note" name="note" maxlength="300" placeholder="Note">
+          <button type="submit" class="btn btn-sm btn-primary">Add</button>
+        </form>
+      {% endif %}
+
+    {% elif tab == 'members' %}
+      {% if my_role == 'owner' or my_role == 'moderator' %}
+        <section class="post-card" aria-labelledby="requests-heading">
+          <h2 class="h6" id="requests-heading">Join requests</h2>
+          <ul class="list-unstyled mb-0">
+            {% for pending in join_requests %}
+              <li class="d-flex align-items-center gap-2 border-bottom py-1">
+                <a class="flex-grow-1" href="{% url 'accounts:profile' pending.user.username %}">
+                  @{{ pending.user.username }}
+                </a>
+                <form method="POST" action="{% url 'communities:approve_join' community.slug pending.user_id %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-primary">Approve</button>
+                </form>
+                <form method="POST" action="{% url 'communities:decline_join' community.slug pending.user_id %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">Decline</button>
+                </form>
+              </li>
+            {% empty %}
+              <li class="small text-secondary mb-0">No pending requests.</li>
+            {% endfor %}
+          </ul>
+
+          <form method="POST" action="{% url 'communities:invite' community.slug %}" class="d-flex gap-2 mt-3">
+            {% csrf_token %}
+            <label class="visually-hidden" for="invite-username">Invite by username</label>
+            <input class="form-control" id="invite-username" name="username" placeholder="username" required>
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Invite</button>
+          </form>
+        </section>
+      {% endif %}
+
+      <ul class="list-unstyled">
+        {% for member in members %}
+          <li class="post-card d-flex flex-wrap align-items-center gap-2">
+            {% avatar_url member.user as avatar %}
+            <img src="{{ avatar }}" class="avatar-sm" width="40" height="40" alt="">
+            <a class="flex-grow-1" href="{% url 'accounts:profile' member.user.username %}">
+              {{ member.user.username }}
+            </a>
+            <span class="badge text-bg-light border">{{ member.get_role_display }}</span>
+
+            {% if my_role == 'owner' and member.user_id != user.id %}
+              <form method="POST" action="{% url 'communities:set_role' community.slug member.user_id %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}?tab=members">
+                <label class="visually-hidden" for="role-{{ member.pk }}">Role for {{ member.user.username }}</label>
+                <select class="form-select form-select-sm w-auto" id="role-{{ member.pk }}" name="role">
+                  {% for value, label in community_roles %}
+                    <option value="{{ value }}" {% if value == member.role %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Set</button>
+              </form>
+
+              <form method="POST" action="{% url 'communities:remove_member' community.slug member.user_id %}"
+                    class="d-inline" data-confirm="Remove this member?">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}?tab=members">
+                <button type="submit" class="btn btn-sm btn-link text-danger">Remove</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if mod_log %}
+        <h2 class="h6 mt-4">Moderation log</h2>
+        <ul class="list-unstyled small">
+          {% for entry in mod_log %}
+            <li class="border-bottom py-1">
+              {{ entry.get_kind_display }}
+              {% if entry.target_user %} by {{ entry.moderator.username }} against @{{ entry.target_user.username }}{% endif %}
+              <span class="text-secondary">{{ entry.created_at|date:'j M Y' }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

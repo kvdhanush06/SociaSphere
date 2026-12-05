@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}{% if community %}Edit {{ community.name }}{% else %}New community{% endif %}{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <h1 class="h4 mb-3">{% if community %}Edit community{% else %}Create a community{% endif %}</h1>
+
+    <form method="POST" enctype="multipart/form-data" class="post-card">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="text-danger small mb-0">{{ field.errors }}</p>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Save</button>
+      {% if community %}
+        <a class="btn btn-outline-secondary" href="{% url 'communities:detail' community.slug %}">Cancel</a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

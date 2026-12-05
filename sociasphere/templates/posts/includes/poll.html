@@ -1,0 +1,38 @@
+{% with poll=post.poll %}
+<fieldset class="border rounded p-2 mb-2">
+  <legend class="small px-1 mb-1">
+    {{ poll.total_votes }} vote{{ poll.total_votes|pluralize }}
+    {% if poll.is_expired %}<span class="text-secondary">closed</span>{% endif %}
+  </legend>
+
+  {% for option in poll.options.all %}
+    {% with share=option.vote_count|default:0 %}
+      <div class="d-flex align-items-center gap-2 mb-1">
+        {% if user.is_authenticated and not poll.is_expired %}
+          <form method="POST" action="{% url 'posts:poll_vote' post.pk %}" class="flex-grow-1">
+            {% csrf_token %}
+            <input type="hidden" name="option" value="{{ option.pk }}">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary w-100 text-start poll-option">
+              {{ option.text }}
+            </button>
+          </form>
+        {% else %}
+          <div class="flex-grow-1">{{ option.text }}</div>
+        {% endif %}
+
+        {% if poll.total_votes %}
+          <div style="width:40%">
+            <div class="progress" role="progressbar"
+                 aria-valuenow="{{ share }}" aria-valuemin="0" aria-valuemax="{{ poll.total_votes }}"
+                 aria-label="{{ option.text }} votes">
+              <div class="progress-bar" style="width:{% widthratio share poll.total_votes 100 %}%"></div>
+            </div>
+            <small class="text-secondary">{{ share }}</small>
+          </div>
+        {% endif %}
+      </div>
+    {% endwith %}
+  {% endfor %}
+</fieldset>
+{% endwith %}

@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Drafts{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">Drafts and scheduled posts</h1>
+
+    {% for post in posts %}
+      <article class="post-card">
+        <p class="small text-secondary mb-1">
+          {{ post.get_state_display }}
+          {% if post.scheduled_at %}
+            <span class="ms-2">for {{ post.scheduled_at }}</span>
+          {% endif %}
+        </p>
+        <p class="mb-2">{{ post.body|truncatechars:220 }}</p>
+
+        {% if post.images.all %}
+          <div class="row g-2 mb-2">
+            {% for image in post.images.all %}
+              <div class="col-3"><img src="{{ image.image.url }}" class="img-fluid rounded" alt=""></div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="post-actions">
+          <form method="POST" action="{% url 'posts:draft_publish' post.pk %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-primary">Publish now</button>
+          </form>
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'posts:edit' post.pk %}">Edit</a>
+          <form method="POST" action="{% url 'posts:delete' post.pk %}" class="d-inline" data-confirm="Delete this draft?">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'posts:drafts' %}">
+            <button type="submit" class="btn btn-sm btn-link text-danger">Delete</button>
+          </form>
+        </div>
+      </article>
+    {% empty %}
+      <p class="empty-state">No drafts. Anything you save without posting shows up here.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

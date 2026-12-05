@@ -1,0 +1,19 @@
+{% load socia %}
+<ul class="list-unstyled">
+  {% for person in people %}
+    <li class="post-card d-flex align-items-center gap-2">
+      {% avatar_url person.user as avatar %}
+      <img src="{{ avatar }}" class="avatar-sm" width="44" height="44" alt="">
+      <div class="flex-grow-1">
+        <a class="fw-semibold" href="{% url 'accounts:profile' person.user.username %}">
+          {% if person.user.get_full_name %}{{ person.user.get_full_name }}{% else %}{{ person.user.username }}{% endif %}
+        </a>
+        <p class="small text-secondary mb-0">{{ person.profile_bio|truncatechars:100 }}</p>
+      </div>
+      <span class="small text-secondary">{{ person.follower_count }} followers</span>
+    </li>
+  {% empty %}
+    <li class="empty-state">Nobody matched.</li>
+  {% endfor %}
+</ul>
+{% include 'discovery/_pager.html' with page=page %}

@@ -1,0 +1,283 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}{% if other %}{{ other.username }}{% else %}{{ conversation.title }}{% endif %}{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <header class="d-flex align-items-center gap-2 mb-3">
+      {% if other %}
+        {% avatar_url other as avatar %}
+        <img src="{{ avatar }}" class="avatar-sm" width="42" height="42" alt="">
+        <div>
+          <h1 class="h5 mb-0">{{ other.username }}</h1>
+          <p class="small text-secondary mb-0">
+            <span class="presence-dot {% if other_online %}online{% endif %}" aria-hidden="true"></span>
+            {% if other_online %}online{% else %}offline{% endif %}
+          </p>
+        </div>
+      {% else %}
+        <div>
+          <h1 class="h5 mb-0">{{ conversation.title }}</h1>
+          <p class="small text-secondary mb-0">{{ others|length }} members</p>
+        </div>
+      {% endif %}
+
+      <div class="ms-auto">
+        <form method="POST" action="{% url 'messaging:set_flag' conversation.pk 'is_muted' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-link">
+            <i class="fa-solid fa-bell-slash" aria-hidden="true"></i>
+            <span class="visually-hidden">Mute this conversation</span>
+          </button>
+        </form>
+        <form method="POST" action="{% url 'messaging:set_flag' conversation.pk 'is_archived' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-link">
+            <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+            <span class="visually-hidden">Archive this conversation</span>
+          </button>
+        </form>
+        {% if is_group %}
+          <form method="POST" action="{% url 'messaging:group_leave' conversation.pk %}" class="d-inline"
+                data-confirm="Leave this group?">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-danger">Leave</button>
+          </form>
+        {% endif %}
+      </div>
+    </header>
+
+    <div class="chat-box mb-3" id="chat-box" role="log" aria-live="polite" aria-label="Messages">
+      {% for message in messages_qs %}
+        <div class="chat-msg {% if message.sender_id == user.id %}mine{% else %}theirs{% endif %}"
+             data-message-id="{{ message.pk }}">
+          <p class="small text-secondary mb-1">
+            {{ message.sender.username }}
+            <time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|timeago }}</time>
+            {% if message.reply_to_id %} <span class="badge text-bg-light border">reply</span>{% endif %}
+          </p>
+
+          {% if message.is_deleted %}
+            <p class="fst-italic text-secondary mb-0">Message deleted.</p>
+          {% else %}
+            <p class="mb-1">{{ message.body|linebreaksbr }}</p>
+            {% for attachment in message.attachments.all %}
+              {% if attachment.kind == 'image' %}
+                <img src="{{ attachment.file.url }}" class="img-fluid rounded mt-1" alt="{{ attachment.name }}" loading="lazy">
+              {% else %}
+                <a href="{{ attachment.file.url }}" class="d-block small" download>
+                  <i class="fa-solid fa-paperclip" aria-hidden="true"></i> {{ attachment.name|default:"attachment" }}
+                </a>
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+
+          <div class="post-actions mt-1">
+            {% if not message.is_deleted %}
+              <form method="POST" action="{% url 'messaging:react' message.pk %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="emoji" value="👍">
+                <button type="submit" class="btn btn-sm btn-link p-0 me-2" title="React">
+                  <i class="fa-regular fa-thumbs-up" aria-hidden="true"></i>
+                  <span class="visually-hidden">React with a thumbs up</span>
+                </button>
+              </form>
+
+              {% if message.reactions.all %}
+                <span class="small">
+                  {% for reaction in message.reactions.all %}
+                    {{ reaction.emoji }} {{ reaction.user.username }}<br>
+                  {% endfor %}
+                </span>
+              {% endif %}
+
+              {% if message.sender_id == user.id %}
+                <form method="POST" action="{% url 'messaging:delete_message' message.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-link p-0 text-danger">Delete</button>
+                </form>
+              {% endif %}
+            {% endif %}
+
+            <form method="POST" action="{% url 'moderation:report' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="target_type" value="message">
+              <input type="hidden" name="target_id" value="{{ message.pk }}">
+              <input type="hidden" name="reason" value="abuse">
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="btn btn-sm btn-link p-0">Report</button>
+            </form>
+          </div>
+        </div>
+      {% empty %}
+        <p class="text-secondary">No messages yet. Say something.</p>
+      {% endfor %}
+    </div>
+
+    {% if has_next %}
+      <div hx-get="{% url 'messaging:thread' conversation.pk %}?cursor={{ next_cursor|urlencode }}"
+           hx-trigger="revealed" hx-swap="outerHTML">
+        <div class="skeleton skeleton-card" aria-hidden="true"></div>
+        <span class="visually-hidden">Loading earlier messages</span>
+      </div>
+    {% endif %}
+
+    <p class="typing-dot" id="typing-indicator" aria-live="polite"></p>
+
+    <form method="POST" action="{% url 'messaging:send' conversation.pk %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="reply_to" id="reply-to" value="">
+      <label class="visually-hidden" for="message-body">Write a message</label>
+      <textarea class="form-control mb-2" id="message-body" name="body" rows="2" maxlength="2000"
+                placeholder="Write a message"></textarea>
+
+      <div class="d-flex gap-2 align-items-center">
+        <label class="visually-hidden" for="message-attachment">Attach a file</label>
+        <input class="form-control form-control-sm w-auto" type="file" id="message-attachment"
+               name="attachment" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.zip">
+        <button type="submit" class="btn btn-primary btn-sm ms-auto">Send</button>
+      </div>
+    </form>
+
+    {% if is_group and can_administer %}
+      <section class="post-card mt-4" aria-labelledby="group-admin-heading">
+        <h2 class="h6" id="group-admin-heading">Group administration</h2>
+
+        <form method="POST" action="{% url 'messaging:group_add' conversation.pk %}" class="d-flex gap-2 mb-3">
+          {% csrf_token %}
+          <label class="visually-hidden" for="add-member">Username to add</label>
+          <input class="form-control form-control-sm" id="add-member" name="username" placeholder="username" required>
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Add</button>
+        </form>
+
+        <form method="POST" action="{% url 'messaging:group_rename' conversation.pk %}" class="d-flex gap-2 mb-3">
+          {% csrf_token %}
+          <label class="visually-hidden" for="group-rename">New group name</label>
+          <input class="form-control form-control-sm" id="group-rename" name="title"
+                 value="{{ conversation.title }}" maxlength="100" required>
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Rename</button>
+        </form>
+
+        <ul class="list-unstyled mb-0">
+          {% for member in conversation.memberships.all %}
+            <li class="d-flex align-items-center gap-2 border-bottom py-1">
+              {% avatar_url member.user as avatar %}
+              <img src="{{ avatar }}" width="30" height="30" class="avatar-sm" alt="">
+              <a href="{% url 'accounts:profile' member.user.username %}" class="flex-grow-1 small">
+                {{ member.user.username }}
+              </a>
+              <span class="badge text-bg-light border">{{ member.get_role_display }}</span>
+              {% if member.user_id != user.id %}
+                <form method="POST" action="{% url 'messaging:group_remove' conversation.pk member.user_id %}"
+                      data-confirm="Remove this member?">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-link text-danger">
+                    <i class="fa-solid fa-user-minus" aria-hidden="true"></i>
+                    <span class="visually-hidden">Remove {{ member.user.username }}</span>
+                  </button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ CSP_NONCE }}">
+  document.addEventListener('DOMContentLoaded', function () {
+    var chat = document.getElementById('chat-box');
+    var body = document.getElementById('message-body');
+    var typing = document.getElementById('typing-indicator');
+    if (chat) { chat.scrollTop = chat.scrollHeight; }
+
+    var seen = new Set();
+    document.querySelectorAll('[data-message-id]').forEach(function (node) {
+      seen.add(node.dataset.messageId);
+    });
+
+    var socket = SociaWS.connectChat({{ conversation.pk }}, function (event) {
+      if (!event) { return; }
+
+      if (event.kind === 'typing' && typing) {
+        typing.textContent = event.user + ' is typing...';
+        window.clearTimeout(typing._timer);
+        typing._timer = window.setTimeout(function () { typing.textContent = ''; }, 3000);
+        return;
+      }
+
+      if (event.kind === 'message.new') {
+        appendMessage(event.message);
+        return;
+      }
+
+      if (event.kind === 'message.deleted') {
+        var node = document.querySelector('[data-message-id="' + event.message_id + '"]');
+        if (node) { node.querySelector('.chat-msg').innerHTML = ''; }
+      }
+    });
+
+    var typingTimer = null;
+    if (body) {
+      body.addEventListener('input', function () {
+        if (typingTimer) { return; }
+        typingTimer = window.setTimeout(function () {
+          socket.send({ type: 'typing' });
+          typingTimer = null;
+        }, 1200);
+      });
+    }
+
+    function appendMessage(message) {
+      // A reconnect replays anything the socket missed, so the same message can
+      // arrive twice. The id is what tells them apart.
+      if (!message || seen.has(String(message.id))) { return; }
+      seen.add(String(message.id));
+
+      var fragment = document.createDocumentFragment();
+      var wrapper = document.createElement('div');
+      wrapper.className = 'chat-msg' + (message.sender_id === {{ user.id }} ? ' mine' : ' theirs');
+      wrapper.dataset.messageId = message.id;
+
+      var meta = document.createElement('p');
+      meta.className = 'small text-secondary mb-1';
+      meta.textContent = message.sender;
+      wrapper.appendChild(meta);
+
+      var text = document.createElement('p');
+      text.className = 'mb-1';
+      // textContent, never innerHTML: the body is somebody else's input.
+      text.textContent = message.body || '';
+      wrapper.appendChild(text);
+
+      (message.attachments || []).forEach(function (attachment) {
+        if (attachment.kind === 'image') {
+          var image = document.createElement('img');
+          image.src = attachment.url;
+          image.alt = attachment.name || '';
+          image.className = 'img-fluid rounded mt-1';
+          wrapper.appendChild(image);
+        } else {
+          var link = document.createElement('a');
+          link.href = attachment.url;
+          link.className = 'd-block small';
+          link.setAttribute('download', '');
+          link.textContent = attachment.name || 'attachment';
+          wrapper.appendChild(link);
+        }
+      });
+
+      fragment.appendChild(wrapper);
+      chat.appendChild(fragment);
+      chat.scrollTop = chat.scrollHeight;
+    }
+  });
+</script>
+{% endblock %}

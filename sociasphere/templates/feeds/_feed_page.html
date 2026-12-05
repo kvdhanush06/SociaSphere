@@ -1,0 +1,9 @@
+{% for post in posts %}
+  {% include 'posts/includes/post_card.html' %}
+{% endfor %}
+{% if next_url %}
+  <div hx-get="{{ next_url }}" hx-trigger="revealed" hx-swap="outerHTML" class="socia-feed-more">
+    <div class="skeleton skeleton-card" aria-hidden="true"></div>
+    <span class="visually-hidden">Loading more posts</span>
+  </div>
+{% endif %}

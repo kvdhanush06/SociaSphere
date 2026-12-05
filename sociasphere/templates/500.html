@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Something broke{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <h1 class="h4 mb-3">Something broke</h1>
+    <p class="text-secondary">
+      The request failed on our side. It has been logged, and nothing you did caused it.
+    </p>
+    <p><a class="btn btn-sm btn-outline-secondary" href="/">Go home</a></p>
+  </div>
+</div>
+{% endblock %}

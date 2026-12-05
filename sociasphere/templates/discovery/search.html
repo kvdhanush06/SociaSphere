@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Search{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">Search</h1>
+
+    <form method="GET" class="post-card" role="search">
+      <label class="visually-hidden" for="search-query">Search</label>
+      <div class="input-group">
+        <input class="form-control" type="search" id="search-query" name="q" value="{{ query }}"
+               maxlength="80" placeholder="Posts, people, hashtags, communities">
+        <input type="hidden" name="type" value="{{ search_type }}">
+        <button type="submit" class="btn btn-primary">Search</button>
+      </div>
+    </form>
+
+    <nav class="nav nav-tabs my-3" role="tablist" aria-label="Result types">
+      {% for value in search_types %}
+        <a class="nav-link {% if search_type == value %}active{% endif %}"
+           href="{% url 'discovery:search' %}?q={{ query|urlencode }}&type={{ value }}">{{ value|title }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if too_short %}
+      <p class="empty-state">Type at least two characters.</p>
+    {% endif %}
+
+    {% if search_type == 'posts' %}
+      {% for post in results.posts %}
+        {% include 'posts/includes/post_card.html' %}
+      {% empty %}
+        {% if not too_short %}<p class="empty-state">No posts matched.</p>{% endif %}
+      {% endfor %}
+      {% include 'discovery/_pager.html' with page=results.posts %}
+
+    {% elif search_type == 'users' %}
+      {% include 'discovery/_people_results.html' with people=results.users page=results.users %}
+    {% elif search_type == 'creators' %}
+      {% include 'discovery/_people_results.html' with people=results.creators page=results.creators %}
+
+    {% elif search_type == 'tags' %}
+      <ul class="tag-list">
+        {% for tag in results.tags %}
+          <li>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'discovery:hashtag' tag.name %}">
+              #{{ tag.name }} <span class="text-secondary">{{ tag.post_total }}</span>
+            </a>
+          </li>
+        {% empty %}
+          {% if not too_short %}<li class="empty-state">No hashtags matched.</li>{% endif %}
+        {% endfor %}
+      </ul>
+      {% include 'discovery/_pager.html' with page=results.tags %}
+
+    {% else %}
+      <ul class="list-unstyled">
+        {% for community in results.communities %}
+          <li class="post-card">
+            <a class="fw-semibold" href="{% url 'communities:detail' community.slug %}">{{ community.name }}</a>
+            <p class="small text-secondary mb-0">{{ community.description|truncatechars:120 }}</p>
+          </li>
+        {% empty %}
+          {% if not too_short %}<li class="empty-state">No communities matched.</li>{% endif %}
+        {% endfor %}
+      </ul>
+      {% include 'discovery/_pager.html' with page=results.communities %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

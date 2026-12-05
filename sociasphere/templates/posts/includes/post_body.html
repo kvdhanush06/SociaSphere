@@ -1,0 +1,51 @@
+{% load socia %}
+<header class="d-flex gap-2 align-items-start mb-2">
+  {% avatar_url post.user as avatar %}
+  <img src="{{ avatar }}" class="avatar-sm" width="44" height="44" alt="">
+  <div class="flex-grow-1">
+    <p class="mb-0">
+      <a class="fw-semibold" href="{% url 'accounts:profile' post.user.username %}">{{ post.user.username }}</a>
+      {% if post.user.profile.is_verified %}
+        <i class="fa-solid fa-circle-check verified-badge" aria-hidden="true"></i>
+        <span class="visually-hidden">Verified</span>
+      {% endif %}
+      {% if post.community %}
+        <span class="text-secondary small">in <a href="{% url 'communities:detail' post.community.slug %}">{{ post.community.name }}</a></span>
+      {% endif %}
+    </p>
+    <p class="small text-secondary mb-0">
+      <a href="{% url 'posts:detail' post.pk %}" class="text-secondary">
+        <time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|timeago }}</time>
+      </a>
+      {% if post.visibility != 'public' %}
+        <span class="badge text-bg-secondary ms-1">{{ post.get_visibility_display }}</span>
+      {% endif %}
+      {% if post.edited_at %}<span class="ms-1">edited</span>{% endif %}
+    </p>
+  </div>
+</header>
+
+<div class="post-body mb-2">{{ post.body|rich_body }}</div>
+
+{% if post.images.all %}
+  <div class="row g-2 post-images mb-2">
+    {% for image in post.images.all %}
+      <div class="{% if post.images.count > 1 %}col-6{% else %}col-12{% endif %}">
+        <img src="{{ image.image.url }}" class="img-fluid w-100" loading="lazy"
+             alt="{{ image.alt_text|default:'Image attached to this post' }}">
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if post.video %}
+  <video src="{{ post.video.video.url }}" class="img-fluid rounded mb-2" controls preload="metadata"></video>
+{% endif %}
+
+{% if post.gif_url %}
+  <img src="{{ post.gif_url }}" class="img-fluid rounded mb-2" alt="GIF" loading="lazy">
+{% endif %}
+
+{% if post.poll %}
+  {% include 'posts/includes/poll.html' %}
+{% endif %}

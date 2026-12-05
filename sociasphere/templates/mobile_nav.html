@@ -1,0 +1,29 @@
+<nav class="mobile-nav d-md-none d-lg-none" aria-label="Primary">
+  <ul>
+    <li>
+      <a href="{% url 'feeds:home' %}" {% if request.resolver_match.url_name == 'home' %}aria-current="page"{% endif %}>
+        <i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span>
+      </a>
+    </li>
+    <li>
+      <a href="{% url 'discovery:search' %}" {% if request.resolver_match.app_name == 'discovery' %}aria-current="page"{% endif %}>
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Search</span>
+      </a>
+    </li>
+    <li>
+      <a href="{% url 'messaging:inbox' %}" {% if request.resolver_match.app_name == 'messaging' %}aria-current="page"{% endif %}>
+        <i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Messages</span>
+      </a>
+    </li>
+    <li>
+      <a href="{% url 'notifications:list' %}" {% if request.resolver_match.app_name == 'notifications' %}aria-current="page"{% endif %}>
+        <i class="fa-solid fa-bell" aria-hidden="true"></i><span>Alerts</span>
+      </a>
+    </li>
+    <li>
+      <a href="{% url 'accounts:profile' user.username %}" {% if request.resolver_match.url_name == 'profile' %}aria-current="page"{% endif %}>
+        <i class="fa-solid fa-user" aria-hidden="true"></i><span>Profile</span>
+      </a>
+    </li>
+  </ul>
+</nav>

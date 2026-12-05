@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}#{{ tag }}{% endblock %}
+{% block meta %}{% include 'seo/meta.html' %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-1">#{{ tag }}</h1>
+    <p class="small text-secondary mb-3">
+      {% if hashtag %}{{ hashtag.post_hashtags.count }} post{{ hashtag.post_hashtags.count|pluralize }}{% endif %}
+    </p>
+
+    {% for post in posts %}
+      {% include 'posts/includes/post_card.html' %}
+    {% empty %}
+      <p class="empty-state">Nothing tagged #{{ tag }} yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

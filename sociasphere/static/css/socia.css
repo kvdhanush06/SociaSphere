@@ -1,0 +1,294 @@
+:root {
+  --socia-radius: 0.75rem;
+  --socia-gap: 1rem;
+}
+
+body {
+  padding-bottom: 4.5rem;
+}
+
+@media (min-width: 768px) {
+  body {
+    padding-bottom: 0;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  z-index: 1080;
+  padding: 0.5rem 1rem;
+  background: var(--bs-body-bg);
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+.socia-main {
+  max-width: 1140px;
+}
+
+.socia-messages {
+  margin-top: var(--socia-gap);
+}
+
+/* Two columns on wide screens: content first, then the rail. */
+.socia-layout {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: var(--socia-gap);
+}
+
+@media (min-width: 992px) {
+  .socia-layout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+  }
+}
+
+.socia-rail {
+    position: sticky;
+    top: 1rem;
+}
+
+.post-card {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--socia-radius);
+  padding: var(--socia-gap);
+  margin-bottom: var(--socia-gap);
+  background: var(--bs-body-bg);
+}
+
+.post-card .post-body a.hashtag,
+.post-card .post-body a.mention {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.post-card .post-body pre {
+  background: var(--bs-secondary-bg);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+}
+
+.post-card .post-body code {
+  background: var(--bs-secondary-bg);
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
+}
+
+.post-card .post-images img {
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+.post-actions {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.post-actions .btn {
+  font-size: 0.875rem;
+}
+
+.avatar-sm {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-lg {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-xl {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--bs-body-bg);
+}
+
+.profile-cover {
+  height: 180px;
+  object-fit: cover;
+  width: 100%;
+  border-radius: var(--socia-radius);
+}
+
+.verified-badge {
+  color: #1d9bf0;
+  margin-left: 0.25rem;
+}
+
+.comment-thread {
+  border-left: 2px solid var(--bs-border-color);
+  padding-left: 1rem;
+  margin-left: 1.5rem;
+}
+
+.comment-item {
+  margin-bottom: 0.75rem;
+}
+
+.chat-box {
+  height: 55vh;
+  overflow-y: auto;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--socia-radius);
+  padding: var(--socia-gap);
+}
+
+.chat-msg {
+  max-width: 75%;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.chat-msg.mine {
+  background: var(--bs-primary-bg-subtle);
+  margin-left: auto;
+}
+
+.chat-msg.theirs {
+  background: var(--bs-secondary-bg);
+}
+
+.typing-dot {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color);
+}
+
+.presence-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bs-secondary);
+}
+
+.presence-dot.online {
+  background: var(--bs-success);
+}
+
+.poll-option {
+  cursor: pointer;
+}
+
+.poll-option .progress {
+  height: 1.5rem;
+}
+
+/* Shown while an htmx swap is in flight, so the list does not jump. */
+.skeleton {
+  border-radius: var(--socia-radius);
+  background: linear-gradient(
+    90deg,
+    var(--bs-secondary-bg) 25%,
+    var(--bs-tertiary-bg) 37%,
+    var(--bs-secondary-bg) 63%
+  );
+  background-size: 400% 100%;
+  animation: skeleton 1.4s ease infinite;
+}
+
+.skeleton-card {
+  height: 8rem;
+  margin-bottom: var(--socia-gap);
+}
+
+.skeleton-line {
+  height: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+@keyframes skeleton {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
+  .post-card,
+  .chat-msg {
+    transition: none;
+  }
+}
+
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--bs-secondary-color);
+  border: 1px dashed var(--bs-border-color);
+  border-radius: var(--socia-radius);
+}
+
+.mobile-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--bs-body-bg);
+  border-top: 1px solid var(--bs-border-color);
+  z-index: 1030;
+}
+
+.mobile-nav ul {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+}
+
+.mobile-nav li {
+  flex: 1;
+  text-align: center;
+}
+
+.mobile-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.35rem 0;
+  font-size: 0.7rem;
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+}
+
+.mobile-nav a[aria-current='page'] {
+  color: var(--bs-primary);
+  font-weight: 600;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+}

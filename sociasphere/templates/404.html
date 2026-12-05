@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Not found{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <h1 class="h4 mb-3">Not found</h1>
+    <p class="text-secondary">That page does not exist, or it is not visible to you.</p>
+    <p>
+      <a class="btn btn-sm btn-outline-secondary" href="/">Go home</a>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'discovery:search' %}">Search</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

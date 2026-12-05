@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Register{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-sm-10 col-md-7 col-lg-5">
+    <h1 class="h4 mb-3">Create an account</h1>
+
+    <form method="POST" class="post-card">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="visually-hidden" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="text-danger small mb-0">{{ field.errors }}</p>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary w-100">Register</button>
+    </form>
+
+    <p class="small mt-3">Already have an account? <a href="{% url 'accounts:login' %}">Log in</a>.</p>
+  </div>
+</div>
+{% endblock %}

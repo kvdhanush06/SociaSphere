@@ -1,0 +1,109 @@
+{% if form.non_field_errors %}<p class="text-danger small">{{ form.non_field_errors }}</p>{% endif %}
+<div class="row g-3">
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>
+    {{ form.first_name }}
+  </div>
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>
+    {{ form.last_name }}
+  </div>
+
+  <div class="col-12">
+    <label class="form-label" for="{{ form.profile_bio.id_for_label }}">Bio</label>
+    {{ form.profile_bio }}
+  </div>
+
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.location.id_for_label }}">Location</label>
+    {{ form.location }}
+  </div>
+
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.skills.id_for_label }}">Skills and interests</label>
+    {{ form.skills }}
+    <p class="form-text small">Comma separated.</p>
+  </div>
+
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.homepage_link.id_for_label }}">Website</label>
+    {{ form.homepage_link }}
+    {% if form.homepage_link.errors %}<p class="text-danger small">{{ form.homepage_link.errors }}</p>{% endif %}
+  </div>
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.facebook_link.id_for_label }}">Facebook link</label>
+    {{ form.facebook_link }}
+  </div>
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.instagram_link.id_for_label }}">Instagram link</label>
+    {{ form.instagram_link }}
+  </div>
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.linkedin_link.id_for_label }}">LinkedIn link</label>
+    {{ form.linkedin_link }}
+  </div>
+
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.profile_image.id_for_label }}">Profile picture</label>
+    {{ form.profile_image }}
+  </div>
+  <div class="col-sm-6">
+    <label class="form-label" for="{{ form.cover_image.id_for_label }}">Cover picture</label>
+    {{ form.cover_image }}
+  </div>
+</div>
+
+<fieldset class="mt-4">
+  <legend class="h6">Privacy</legend>
+
+  <div class="form-check form-switch mb-2">
+    {{ form.is_private }}
+    <label class="form-check-label" for="{{ form.is_private.id_for_label }}">
+      Private account. I approve followers myself.
+    </label>
+  </div>
+  <div class="form-check form-switch mb-3">
+    {{ form.show_activity }}
+    <label class="form-check-label" for="{{ form.show_activity.id_for_label }}">
+      Show my likes and comments on my profile
+    </label>
+  </div>
+
+  <div class="mb-2">
+    <label class="form-label" for="{{ form.who_can_follow.id_for_label }}">Who can follow me</label>
+    {{ form.who_can_follow }}
+  </div>
+  <div class="mb-2">
+    <label class="form-label" for="{{ form.who_can_message.id_for_label }}">Who can message me</label>
+    {{ form.who_can_message }}
+  </div>
+  <div class="mb-2">
+    <label class="form-label" for="{{ form.who_can_mention.id_for_label }}">Who can mention me</label>
+    {{ form.who_can_mention }}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.who_can_comment.id_for_label }}">Who can comment on my posts</label>
+    {{ form.who_can_comment }}
+  </div>
+</fieldset>
+
+<fieldset class="mt-3">
+  <legend class="h6">Notifications</legend>
+
+  <div class="form-check form-switch mb-2">
+    {{ form.notify_comments }}
+    <label class="form-check-label" for="{{ form.notify_comments.id_for_label }}">Comments and replies</label>
+  </div>
+  <div class="form-check form-switch mb-2">
+    {{ form.notify_likes }}
+    <label class="form-check-label" for="{{ form.notify_likes.id_for_label }}">Likes</label>
+  </div>
+  <div class="form-check form-switch mb-2">
+    {{ form.notify_mentions }}
+    <label class="form-check-label" for="{{ form.notify_mentions.id_for_label }}">Mentions</label>
+  </div>
+  <div class="form-check form-switch mb-2">
+    {{ form.notify_messages }}
+    <label class="form-check-label" for="{{ form.notify_messages.id_for_label }}">Direct messages</label>
+  </div>
+</fieldset>

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Communities{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h1 class="h4 mb-0">Communities</h1>
+      {% if user.is_authenticated %}
+        <a class="btn btn-sm btn-primary ms-auto" href="{% url 'communities:create' %}">New community</a>
+      {% endif %}
+    </div>
+
+    <form method="GET" class="post-card" role="search">
+      <label class="visually-hidden" for="community-search">Search communities</label>
+      <input class="form-control" type="search" id="community-search" name="q" value="{{ query }}"
+             maxlength="60" placeholder="Search public communities">
+      <button type="submit" class="btn btn-sm btn-primary mt-2">Search</button>
+    </form>
+
+    {% if my_communities %}
+      <h2 class="h6 mt-4">Private ones you are in</h2>
+      <ul class="list-unstyled">
+        {% for community in my_communities %}
+          <li class="post-card d-flex align-items-center gap-2">
+            <i class="fa-solid fa-lock" aria-hidden="true"></i>
+            <a href="{% url 'communities:detail' community.slug %}">{{ community.name }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <h2 class="h6 mt-4">Public communities</h2>
+    <ul class="list-unstyled">
+      {% for community in communities %}
+        <li class="post-card d-flex align-items-center gap-2">
+          {% if community.avatar %}
+            <img src="{{ community.avatar.url }}" class="avatar-sm" width="44" height="44" alt="">
+          {% else %}
+            <span class="avatar-sm d-inline-flex align-items-center justify-content-center bg-secondary text-white"
+                  aria-hidden="true"><i class="fa-solid fa-people-group"></i></span>
+          {% endif %}
+          <div class="flex-grow-1">
+            <a class="fw-semibold" href="{% url 'communities:detail' community.slug %}">{{ community.name }}</a>
+            <p class="small text-secondary mb-0">{{ community.description|truncatechars:120 }}</p>
+          </div>
+          <span class="small text-secondary">{{ community.member_count }} members</span>
+        </li>
+      {% empty %}
+        <li class="empty-state">No communities match that.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

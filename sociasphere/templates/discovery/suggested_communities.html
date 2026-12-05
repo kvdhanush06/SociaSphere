@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Suggested communities{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">Communities your follows are in</h1>
+    <ul class="list-unstyled">
+      {% for community in communities %}
+        <li class="post-card d-flex align-items-center gap-2">
+          <div class="flex-grow-1">
+            <a class="fw-semibold" href="{% url 'communities:detail' community.slug %}">{{ community.name }}</a>
+            <p class="small text-secondary mb-0">{{ community.member_count }} members</p>
+          </div>
+          {% if community.overlap %}
+            <span class="badge text-bg-primary">{{ community.overlap }} of your follows</span>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li class="empty-state">Follow a few more people to get better suggestions.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

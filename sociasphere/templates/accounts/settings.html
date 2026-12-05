@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Settings{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">Settings</h1>
+
+    <form method="POST" enctype="multipart/form-data" class="post-card">
+      {% csrf_token %}
+      {% include 'accounts/_profile_fields.html' with form=form %}
+      <button type="submit" class="btn btn-primary">Save changes</button>
+    </form>
+
+    <section class="post-card" aria-labelledby="appearance-heading">
+      <h2 class="h6" id="appearance-heading">Appearance</h2>
+      <form method="POST" action="{% url 'accounts:set_theme' %}" class="d-flex gap-2 align-items-center">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <label class="visually-hidden" for="theme-select">Theme</label>
+        <select class="form-select form-select-sm w-auto" id="theme-select" name="theme">
+          <option value="light" {% if user.profile.theme == 'light' %}selected{% endif %}>Light</option>
+          <option value="dark" {% if user.profile.theme == 'dark' %}selected{% endif %}>Dark</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button>
+      </form>
+    </section>
+
+    <section class="post-card" aria-labelledby="privacy-heading">
+      <h2 class="h6" id="privacy-heading">Your data</h2>
+      <p class="small text-secondary">
+        An export is a single JSON file containing everything on your account. Requests are rate limited.
+      </p>
+      <form method="POST" action="{% url 'privacy:export' %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-secondary">Download my data</button>
+      </form>
+      <a class="btn btn-sm btn-outline-danger ms-2" href="{% url 'privacy:delete' %}">Delete account</a>
+    </section>
+
+    {% if SKILLS_CLOUD_BACKEND %}
+    <section class="post-card mt-3" aria-labelledby="skills-cloud-heading">
+      <h2 class="h6" id="skills-cloud-heading">Skills cloud sync</h2>
+      <p class="small text-secondary mb-3">
+        Sync your skills across devices. Changes are stored remotely and pulled down when you sign in on a new device.
+      </p>
+      {% if profile.skills_sync_status == 'synced' %}
+        <span class="badge bg-success mb-2">Last synced {{ profile.skills_synced_at|timesince }} ago</span>
+      {% elif profile.skills_sync_status == 'error' %}
+        <span class="badge bg-danger mb-2">Sync error — retry below</span>
+      {% else %}
+        <span class="text-secondary small mb-2">Local only — not synced yet</span>
+      {% endif %}
+      <div class="d-flex gap-2 flex-wrap">
+        <form method="POST" action="{% url 'accounts:sync_skills' %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Push skills to cloud</button>
+        </form>
+        <form method="POST" action="{% url 'accounts:pull_skills' %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Pull skills from cloud</button>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

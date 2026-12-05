@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Notifications{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <h1 class="h4 mb-0">Notifications</h1>
+      <form method="POST" action="{% url 'notifications:mark_all_read' %}" class="ms-auto">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-secondary">Mark all read</button>
+      </form>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'notifications:list' %}?unread=1">Unread only</a>
+    </div>
+
+    <ul class="list-unstyled">
+      {% for notification in notifications %}
+        <li class="post-card {% if not notification.is_read %}border-primary{% endif %}">
+          <div class="d-flex gap-2">
+            <span aria-hidden="true">
+              {% if notification.verb == 'like' or notification.verb == 'comment_like' %}
+                <i class="fa-solid fa-heart"></i>
+              {% elif notification.verb == 'follow' or notification.verb == 'follow_request' %}
+                <i class="fa-solid fa-user-plus"></i>
+              {% elif notification.verb == 'message' or notification.verb == 'group_invite' %}
+                <i class="fa-solid fa-envelope"></i>
+              {% elif notification.verb == 'moderation' or notification.verb == 'system' %}
+                <i class="fa-solid fa-shield-halved"></i>
+              {% else %}
+                <i class="fa-solid fa-bell"></i>
+              {% endif %}
+            </span>
+
+            <div class="flex-grow-1">
+              {% if notification.actor %}
+                <a href="{% url 'accounts:profile' notification.actor.username %}" class="fw-semibold">
+                  {{ notification.actor.username }}
+                </a>
+              {% endif %}
+              <span>{% if notification.group_count > 1 %}and {{ notification.group_count }} others {% endif %}{{ notification.get_verb_display|lower }}</span>
+
+              {% if notification.message %}
+                <p class="small text-secondary mb-1">{{ notification.message }}</p>
+              {% endif %}
+
+              <p class="small text-secondary mb-1">{{ notification.created_at|timeago }}</p>
+
+              <div class="post-actions">
+                {% if notification.url %}
+                  <a class="btn btn-sm btn-outline-secondary" href="{{ notification.url }}">Open</a>
+                {% endif %}
+                {% if not notification.is_read %}
+                  <form method="POST" action="{% url 'notifications:mark_read' notification.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm btn-link p-0">Mark read</button>
+                  </form>
+                {% endif %}
+                <form method="POST" action="{% url 'notifications:delete' notification.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn btn-sm btn-link p-0 text-danger">Delete</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </li>
+      {% empty %}
+        <li class="empty-state">Nothing here yet.</li>
+      {% endfor %}
+    </ul>
+
+    {% if has_next %}
+      <div hx-get="{% url 'notifications:list' %}?cursor={{ next_cursor|urlencode }}"
+           hx-trigger="revealed" hx-swap="outerHTML">
+        <div class="skeleton skeleton-card" aria-hidden="true"></div>
+        <span class="visually-hidden">Loading more notifications</span>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

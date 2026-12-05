@@ -1,0 +1,6 @@
+{% if not posts %}
+<div class="empty-state">
+  <p class="mb-1">Nothing here yet.</p>
+  <p class="small mb-0">Follow a few people, or <a href="{% url 'feeds:explore' %}">browse explore</a>.</p>
+</div>
+{% endif %}

@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Follow requests{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h1 class="h4 mb-3">Follow requests</h1>
+
+    <ul class="list-unstyled">
+      {% for request in requests %}
+        <li class="post-card d-flex align-items-center gap-2">
+          {% avatar_url request.requester as avatar %}
+          <img src="{{ avatar }}" class="avatar-sm" width="42" height="42" alt="">
+          <a class="flex-grow-1" href="{% url 'accounts:profile' request.requester.username %}">
+            {{ request.requester.username }}
+          </a>
+          <form method="POST" action="{% url 'graphs:accept_request' request.pk %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-sm btn-primary">Accept</button>
+          </form>
+          <form method="POST" action="{% url 'graphs:decline_request' request.pk %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Decline</button>
+          </form>
+        </li>
+      {% empty %}
+        <li class="empty-state">No pending requests.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

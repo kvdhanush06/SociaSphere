@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Not allowed{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <h1 class="h4 mb-3">Not allowed</h1>
+    <p class="text-secondary">
+      {% if reason == 'no_referer' %}
+        The form came from a different site, so it was rejected.
+      {% else %}
+        Your session could not be confirmed. Reload the page and try again.
+      {% endif %}
+    </p>
+    <p class="small text-secondary">If this keeps happening, clear your cookies and log in again.</p>
+    <p><a class="btn btn-sm btn-outline-secondary" href="/">Go home</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% load socia %}
+<article class="post-card" id="post-{{ post.pk }}">
+  {% if post.shared_from %}
+    <p class="small text-secondary mb-2">
+      <a href="{% url 'accounts:profile' post.user.username %}">{{ post.user.username }}</a> reposted
+    </p>
+    {% with original=post.shared_from %}
+      {% include 'posts/includes/post_body.html' with post=original nested=True %}
+    {% endwith %}
+  {% else %}
+    {% include 'posts/includes/post_body.html' %}
+  {% endif %}
+
+  <div class="post-actions">
+    <a class="btn btn-sm btn-link" href="{% url 'posts:detail' post.pk %}">
+      <i class="fa-regular fa-comment" aria-hidden="true"></i>
+      <span>{{ post.comment_count }}</span>
+      <span class="visually-hidden">comments</span>
+    </a>
+
+    {% if user.is_authenticated %}
+      <form method="POST" action="{% url 'posts:like' post.pk %}" class="d-inline"
+            hx-post="{% url 'posts:like' post.pk %}" hx-target="#post-{{ post.pk }}" hx-swap="outerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-sm btn-link">
+          <i class="fa-regular fa-heart" aria-hidden="true"></i>
+          <span>{{ post.like_count }}</span>
+          <span class="visually-hidden">likes</span>
+        </button>
+      </form>
+
+      <form method="POST" action="{% url 'posts:repost' post.pk %}" class="d-inline">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-sm btn-link">
+          <i class="fa-solid fa-repeat" aria-hidden="true"></i>
+          <span>{{ post.repost_count }}</span>
+          <span class="visually-hidden">reposts</span>
+        </button>
+      </form>
+
+      {% if post.user_id == user.id %}
+        <form method="POST" action="{% url 'posts:pin' post.pk %}" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'accounts:profile' user.username %}">
+          <button type="submit" class="btn btn-sm btn-link">
+            <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+            <span class="visually-hidden">Pin to my profile</span>
+          </button>
+        </form>
+
+        <form method="POST" action="{% url 'posts:edit' post.pk %}" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="body" value="{{ post.body }}">
+          <input type="hidden" name="visibility" value="{{ post.visibility }}">
+          <button type="submit" class="btn btn-sm btn-link">
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            <span class="visually-hidden">Edit</span>
+          </button>
+        </form>
+
+        <form method="POST" action="{% url 'posts:delete' post.pk %}" class="d-inline"
+              data-confirm="Delete this post?">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="btn btn-sm btn-link text-danger">
+            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+            <span class="visually-hidden">Delete</span>
+          </button>
+        </form>
+
+        <a class="btn btn-sm btn-link" href="{% url 'posts:analytics' post.pk %}">
+          <i class="fa-solid fa-chart-simple" aria-hidden="true"></i>
+          <span class="visually-hidden">Post analytics</span>
+        </a>
+      {% endif %}
+    {% endif %}
+
+    <form method="POST" action="{% url 'posts:share' post.pk %}" class="d-inline js-share-form"
+          data-share-url="{{ SITE_URL }}/posts/{{ post.pk }}/">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="btn btn-sm btn-link">
+        <i class="fa-solid fa-link" aria-hidden="true"></i>
+        <span class="visually-hidden">Copy link to this post</span>
+      </button>
+    </form>
+
+    {% if user.is_authenticated %}
+      <div class="dropdown d-inline">
+        <button class="btn btn-sm btn-link dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                aria-expanded="false" aria-label="More actions">
+          <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          {% if post.user_id == user.id %}
+            <li>
+              <form method="POST" action="{% url 'accounts:feature_post' %}">
+                {% csrf_token %}
+                <input type="hidden" name="post_id" value="{{ post.pk }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="dropdown-item">Feature on profile</button>
+              </form>
+            </li>
+            <li><a class="dropdown-item" href="{% url 'posts:history' post.pk %}">Edit history</a></li>
+          {% endif %}
+          <li>
+            <form method="POST" action="{% url 'moderation:report' %}">
+              {% csrf_token %}
+              <input type="hidden" name="target_type" value="post">
+              <input type="hidden" name="target_id" value="{{ post.pk }}">
+              <input type="hidden" name="reason" value="spam">
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="dropdown-item">Report this post</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+</article>

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}People who liked this{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h1 class="h4 mb-3">Likes</h1>
+    <p class="small text-secondary">{{ comment.body|truncatechars:140 }}</p>
+
+    {% if likers %}
+      <ul class="list-unstyled">
+        {% for person in likers %}
+          <li class="d-flex align-items-center gap-2 border-bottom py-2">
+            {% avatar_url person as avatar %}
+            <img src="{{ avatar }}" width="36" height="36" class="avatar-sm" alt="">
+            <a href="{% url 'accounts:profile' person.username %}">{{ person.username }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-secondary">Nobody has liked this yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

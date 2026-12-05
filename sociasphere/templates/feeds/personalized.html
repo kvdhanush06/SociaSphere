@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Picked for you{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-1">Picked for you</h1>
+    <p class="small text-secondary">Ranked by interest match, who you follow, engagement and recency.</p>
+
+    <div id="feed">
+      {% include 'feeds/_feed_page.html' %}
+    </div>
+
+    {% include 'feeds/_empty.html' %}
+  </div>
+</div>
+{% endblock %}

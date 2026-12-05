@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Trending{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, follow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">Trending now</h1>
+
+    {% for post in posts %}
+      {% include 'posts/includes/post_card.html' %}
+    {% empty %}
+      <p class="empty-state">Nothing is trending yet. Be the first to post.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

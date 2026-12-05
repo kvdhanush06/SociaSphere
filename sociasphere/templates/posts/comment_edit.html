@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Edit comment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h1 class="h4 mb-3">Edit comment</h1>
+    <form method="POST" class="post-card">
+      {% csrf_token %}
+      <label class="visually-hidden" for="body">Comment</label>
+      <textarea class="form-control" id="body" name="body" rows="4" maxlength="1000" required>{{ form.instance.body }}</textarea>
+      {% if form.errors %}<p class="text-danger small mt-2">{{ form.errors }}</p>{% endif %}
+      <button type="submit" class="btn btn-primary btn-sm mt-2">Save</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Edit history{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h1 class="h4 mb-1">Edit history</h1>
+    <p class="small text-secondary">Only you and staff can see previous versions.</p>
+
+    <article class="post-card">
+      <h2 class="h6">Current</h2>
+      <p class="mb-0">{{ post.body|rich_body }}</p>
+    </article>
+
+    {% for revision in history %}
+      <article class="post-card">
+        <h2 class="h6">Revision from {{ revision.edited_at|date:'j M Y, H:i' }}</h2>
+        <p class="mb-0">{{ revision.body|rich_body }}</p>
+      </article>
+    {% empty %}
+      <p class="text-secondary">This post has not been edited.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
