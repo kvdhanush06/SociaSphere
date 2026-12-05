@@ -8,6 +8,11 @@ class Conversation(models.Model):
         DIRECT = 'direct', 'Direct message'
         GROUP = 'group', 'Group'
 
+    class RequestStatus(models.TextChoices):
+        PENDING = 'pending', 'Pending request'
+        ACCEPTED = 'accepted', 'Accepted conversation'
+        DECLINED = 'declined', 'Declined request'
+
     MAX_GROUP_SIZE = 50
 
     kind = models.CharField(
@@ -17,6 +22,16 @@ class Conversation(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name='conversations_created',
+    )
+    request_sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='message_requests_sent',
+    )
+    request_status = models.CharField(
+        max_length=10,
+        choices=RequestStatus.choices,
+        default=RequestStatus.ACCEPTED,
+        db_index=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, db_index=True)

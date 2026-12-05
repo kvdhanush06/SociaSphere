@@ -6,8 +6,12 @@ app_name = 'messaging'
 
 urlpatterns = [
     path('', views.inbox, name='inbox'),
+    path('requests/', views.requests_inbox, name='requests'),
     path('search/', views.search_messages, name='search'),
     path('start/<int:pk>/', views.start_dm, name='start'),
+    path('requests/<int:pk>/accept/', views.accept_request, name='accept_request'),
+    path('requests/<int:pk>/decline/', views.decline_request, name='decline_request'),
+    path('attachment/<int:pk>/', views.message_attachment, name='attachment'),
     path('groups/new/', views.create_group_view, name='create_group'),
     path('c/<int:pk>/', views.thread, name='thread'),
     path('c/<int:pk>/send/', views.send, name='send'),

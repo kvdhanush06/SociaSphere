@@ -7,8 +7,9 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-8">
+    {% include 'feeds/_mode_switcher.html' %}
     <h1 class="h4 mb-1">Picked for you</h1>
-    <p class="small text-secondary">Ranked by interest match, who you follow, engagement and recency.</p>
+    <p class="small text-secondary">Ranking uses interest match (30%), followed accounts (25%), engagement (25%), and freshness (20%). Engagement is capped so one popular post cannot dominate. These are simple feed heuristics.</p>
 
     <div id="feed">
       {% include 'feeds/_feed_page.html' %}

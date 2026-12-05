@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load socia %}
+{% block title %}Message requests{% endblock %}
+{% block meta %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <h1 class="h4 mb-0">Message requests</h1>
+      <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'messaging:inbox' %}">Back to messages</a>
+    </div>
+    <p class="small text-secondary">People you do not mutually follow start here. Accept a request before replying. Message previews are hidden from notifications.</p>
+
+    <section aria-labelledby="received-requests-heading">
+      <h2 class="h6" id="received-requests-heading">Received</h2>
+      <ul class="list-unstyled">
+        {% for item in requests %}
+          <li class="post-card d-flex align-items-center gap-3">
+            {% avatar_url item.other as avatar %}
+            <img src="{{ avatar }}" class="avatar-sm" width="44" height="44" alt="">
+            <div class="flex-grow-1">
+              <a class="fw-semibold" href="{% url 'messaging:thread' item.conversation.pk %}">{{ item.other.username }}</a>
+              <p class="small text-secondary mb-0">Sent a message request</p>
+            </div>
+            <form method="POST" action="{% url 'messaging:accept_request' item.conversation.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-primary">Accept</button>
+            </form>
+            <form method="POST" action="{% url 'messaging:decline_request' item.conversation.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Decline</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="empty-state">No message requests.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% if sent_requests %}
+      <section class="mt-4" aria-labelledby="sent-requests-heading">
+        <h2 class="h6" id="sent-requests-heading">Sent</h2>
+        <ul class="list-unstyled">
+          {% for item in sent_requests %}
+            <li class="post-card">
+              <a class="fw-semibold" href="{% url 'messaging:thread' item.conversation.pk %}">{{ item.other.username }}</a>
+              <p class="small text-secondary mb-0">Waiting for them to accept your request.</p>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

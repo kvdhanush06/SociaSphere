@@ -1,0 +1,8 @@
+<nav class="post-card mb-3" aria-label="Feed modes">
+  <h2 class="h6 mb-2">Feed modes</h2>
+  <ul class="nav nav-pills gap-2">
+    <li class="nav-item"><a class="nav-link {% if active_feed_mode == 'following' %}active{% endif %}" href="{% url 'feeds:home' %}" {% if active_feed_mode == 'following' %}aria-current="page"{% endif %}>Following · chronological</a></li>
+    <li class="nav-item"><a class="nav-link {% if active_feed_mode == 'explore' %}active{% endif %}" href="{% url 'feeds:explore' %}" {% if active_feed_mode == 'explore' %}aria-current="page"{% endif %}>Explore · public posts</a></li>
+    <li class="nav-item"><a class="nav-link {% if active_feed_mode == 'personalized' %}active{% endif %}" href="{% url 'feeds:personalized' %}" {% if active_feed_mode == 'personalized' %}aria-current="page"{% endif %}>Picked for you</a></li>
+  </ul>
+</nav>

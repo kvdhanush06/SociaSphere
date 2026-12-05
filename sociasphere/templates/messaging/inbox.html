@@ -10,6 +10,11 @@
   <div class="col-lg-8">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <h1 class="h4 mb-0">Messages</h1>
+      {% if not archived %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'messaging:requests' %}">
+          Message requests{% if request_count %} <span class="badge text-bg-primary">{{ request_count }}</span>{% endif %}
+        </a>
+      {% endif %}
       {% if archived %}
         <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'messaging:inbox' %}">Back to inbox</a>
       {% else %}

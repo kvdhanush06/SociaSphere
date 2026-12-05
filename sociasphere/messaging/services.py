@@ -1,5 +1,6 @@
 import logging
 
+from django.urls import reverse
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
@@ -60,7 +61,7 @@ def blocked_by_other_party(conversation, sender):
 
 
 @transaction.atomic
-def get_or_create_dm(user_a, user_b):
+def get_or_create_dm(user_a, user_b, request_sender=None):
     """The 1:1 conversation between two users, created on first use.
 
     Matched on the exact pair rather than "any conversation of mine with two
@@ -88,10 +89,26 @@ def get_or_create_dm(user_a, user_b):
         .first()
     )
     if conversation is not None:
+        if (
+            request_sender is None
+            and conversation.request_status == Conversation.RequestStatus.PENDING
+        ):
+            conversation.request_status = Conversation.RequestStatus.ACCEPTED
+            conversation.request_sender = None
+            conversation.save(
+                update_fields=['request_status', 'request_sender', 'updated_at']
+            )
         return conversation
 
     conversation = Conversation.objects.create(
-        kind=Conversation.Kind.DIRECT, created_by=user_a
+        kind=Conversation.Kind.DIRECT,
+        created_by=user_a,
+        request_sender=request_sender,
+        request_status=(
+            Conversation.RequestStatus.PENDING
+            if request_sender is not None
+            else Conversation.RequestStatus.ACCEPTED
+        ),
     )
     ConversationMember.objects.bulk_create(
         [
@@ -172,6 +189,21 @@ def send_message(conversation, sender, body, reply_to=None, attachments=None):
     if not body and not attachments:
         raise ValueError('A message needs text or an attachment.')
 
+    if (
+        conversation.kind == Conversation.Kind.DIRECT
+        and conversation.request_status == Conversation.RequestStatus.DECLINED
+    ):
+        raise ValueError('This message request was declined.')
+
+    if (
+        conversation.kind == Conversation.Kind.DIRECT
+        and conversation.request_status == Conversation.RequestStatus.PENDING
+    ):
+        if conversation.request_sender_id != sender.pk:
+            raise ValueError('Accept this message request before replying.')
+        if conversation.messages.exists():
+            raise ValueError('Wait for the recipient to accept your message request.')
+
     message = Message.objects.create(
         conversation=conversation, sender=sender, body=body, reply_to=reply_to
     )
@@ -190,14 +222,15 @@ def send_message(conversation, sender, body, reply_to=None, attachments=None):
         user=sender
     ).update(last_read_at=None)
 
-    broadcast(
-        conversation.id,
-        {
-            'kind': 'message.new',
-            'conversation_id': conversation.id,
-            'message': serialize_message(message),
-        },
-    )
+    if conversation.request_status != Conversation.RequestStatus.PENDING:
+        broadcast(
+            conversation.id,
+            {
+                'kind': 'message.new',
+                'conversation_id': conversation.id,
+                'message': serialize_message(message),
+            },
+        )
 
     from notifications.services import notify
 
@@ -207,10 +240,69 @@ def send_message(conversation, sender, body, reply_to=None, attachments=None):
             actor=sender,
             verb='message',
             url=('/messages/c/%s/' % conversation.id),
-            message=preview[:100],
+            # Message bodies can appear in browser notifications on locked or
+            # shared devices. Keep notification text generic by default.
+            message=(
+                'Message request'
+                if conversation.request_status == Conversation.RequestStatus.PENDING
+                else 'New message'
+            ),
             dedupe_minutes=1,
         )
     return message
+
+
+@transaction.atomic
+def accept_message_request(recipient, conversation_id):
+    conversation = (
+        Conversation.objects.select_for_update()
+        .filter(
+            pk=conversation_id,
+            kind=Conversation.Kind.DIRECT,
+            request_status=Conversation.RequestStatus.PENDING,
+        )
+        .first()
+    )
+    if (
+        conversation is None
+        or conversation.request_sender_id == recipient.pk
+        or not is_member(recipient, conversation)
+        or conversation.request_sender_id is None
+    ):
+        return False
+
+    from graphs.models import Block
+
+    if Block.blocks(recipient.pk, conversation.request_sender_id):
+        return False
+
+    conversation.request_status = Conversation.RequestStatus.ACCEPTED
+    conversation.save(update_fields=['request_status', 'updated_at'])
+    return True
+
+
+@transaction.atomic
+def decline_message_request(recipient, conversation_id):
+    conversation = (
+        Conversation.objects.select_for_update()
+        .filter(
+            pk=conversation_id,
+            kind=Conversation.Kind.DIRECT,
+            request_status=Conversation.RequestStatus.PENDING,
+        )
+        .first()
+    )
+    if (
+        conversation is None
+        or conversation.request_sender_id == recipient.pk
+        or not is_member(recipient, conversation)
+        or conversation.request_sender_id is None
+    ):
+        return False
+
+    conversation.request_status = Conversation.RequestStatus.DECLINED
+    conversation.save(update_fields=['request_status', 'updated_at'])
+    return True
 
 
 
@@ -239,7 +331,11 @@ def serialize_message(message):
         'created_at': message.created_at.isoformat(),
         'reply_to_id': message.reply_to_id,
         'attachments': [
-            {'url': item.file.url, 'kind': item.kind, 'name': item.name}
+            {
+                'url': reverse('messaging:attachment', args=[item.pk]),
+                'kind': item.kind,
+                'name': item.name,
+            }
             for item in message.attachments.all()
         ],
     }

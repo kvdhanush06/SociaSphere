@@ -79,7 +79,12 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         from .models import Conversation
         from .services import is_member
 
-        return is_member(self.user, Conversation(id=self.conversation_id))
+        conversation = Conversation.objects.filter(id=self.conversation_id).first()
+        if conversation is None or not is_member(self.user, conversation):
+            return False
+        if conversation.kind == Conversation.Kind.DIRECT:
+            return conversation.request_status == Conversation.RequestStatus.ACCEPTED
+        return True
 
     @database_sync_to_async
     def _mark_read(self):

@@ -3,6 +3,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -11,12 +13,20 @@ from core.pagination import page as keyset_page
 from core.ratelimit import rate_limit
 from graphs.models import Block
 
-from .models import Conversation, ConversationMember, Message, MessageReaction
+from .models import (
+    Conversation,
+    ConversationMember,
+    Message,
+    MessageAttachment,
+    MessageReaction,
+)
 from .services import (
     broadcast,
     can_administer,
     can_message,
+    accept_message_request,
     create_group,
+    decline_message_request,
     direct_participants_ok,
     evict_member,
     get_or_create_dm,
@@ -65,6 +75,10 @@ def inbox(request):
     archived = request.GET.get('archived') == '1'
     memberships = (
         ConversationMember.objects.filter(user=request.user, is_archived=archived)
+        .filter(
+            Q(conversation__kind=Conversation.Kind.GROUP)
+            | Q(conversation__request_status=Conversation.RequestStatus.ACCEPTED)
+        )
         .select_related('conversation')
         .prefetch_related(
             'conversation__memberships__user__profile',
@@ -104,10 +118,55 @@ def inbox(request):
         )
 
     rows.sort(key=lambda item: item['last_message_at'], reverse=True)
+    request_count = Conversation.objects.filter(
+        kind=Conversation.Kind.DIRECT,
+        request_status=Conversation.RequestStatus.PENDING,
+        memberships__user=request.user,
+    ).exclude(request_sender=request.user).distinct().count()
     return render(
         request,
         'messaging/inbox.html',
-        {'conversations': rows, 'archived': archived},
+        {
+            'conversations': rows,
+            'archived': archived,
+            'request_count': request_count,
+        },
+    )
+
+
+@login_required
+def requests_inbox(request):
+    conversations = (
+        Conversation.objects.filter(
+            kind=Conversation.Kind.DIRECT,
+            request_status=Conversation.RequestStatus.PENDING,
+            memberships__user=request.user,
+        )
+        .select_related('request_sender')
+        .prefetch_related('memberships__user__profile', 'messages')
+        .distinct()
+    )
+
+    received, sent = [], []
+    for conversation in conversations:
+        other = next(
+            (
+                membership.user
+                for membership in conversation.memberships.all()
+                if membership.user_id != request.user.pk
+            ),
+            None,
+        )
+        row = {'conversation': conversation, 'other': other}
+        if conversation.request_sender_id == request.user.pk:
+            sent.append(row)
+        else:
+            received.append(row)
+
+    return render(
+        request,
+        'messaging/requests.html',
+        {'requests': received, 'sent_requests': sent},
     )
 
 
@@ -117,8 +176,21 @@ def thread(request, pk):
     record = membership(request.user, conversation)
     if record is None:
         raise PermissionDenied
+    if conversation.request_status == Conversation.RequestStatus.DECLINED:
+        raise Http404
+    if (
+        conversation.kind == Conversation.Kind.DIRECT
+        and conversation.request_status == Conversation.RequestStatus.PENDING
+        and conversation.request_sender_id != request.user.pk
+    ):
+        raise Http404
 
-    mark_read(request.user, conversation)
+    is_pending_request = (
+        conversation.kind == Conversation.Kind.DIRECT
+        and conversation.request_status == Conversation.RequestStatus.PENDING
+    )
+    if not is_pending_request:
+        mark_read(request.user, conversation)
 
     history = (
         conversation.messages.select_related('sender', 'sender__profile', 'reply_to')
@@ -146,9 +218,23 @@ def thread(request, pk):
             'messages_qs': window,
             'other': others[0] if len(others) == 1 else None,
             'others': others,
-            'other_online': is_online(others[0].pk) if len(others) == 1 else False,
+            'other_online': (
+                is_online(others[0].pk)
+                if not is_pending_request and len(others) == 1
+                else False
+            ),
             'can_administer': record.can_administer,
             'is_group': conversation.kind == Conversation.Kind.GROUP,
+            'is_pending_request': is_pending_request,
+            'is_request_sender': conversation.request_sender_id == request.user.pk,
+            'can_reply': (
+                not is_pending_request
+                or (
+                    conversation.request_sender_id == request.user.pk
+                    and not conversation.messages.exists()
+                )
+            ),
+            'realtime_enabled': not is_pending_request,
             'next_cursor': next_cursor,
             'has_next': has_next,
         },
@@ -171,8 +257,76 @@ def start_dm(request, pk):
         messages.error(request, 'This user does not accept messages from you.')
         return redirect('messaging:inbox')
 
-    conversation = get_or_create_dm(request.user, target.user)
+    from graphs.models import Follow
+
+    mutually_connected = (
+        Follow.objects.filter(follower=request.user, following=target.user).exists()
+        and Follow.objects.filter(follower=target.user, following=request.user).exists()
+    )
+    conversation = get_or_create_dm(
+        request.user,
+        target.user,
+        request_sender=None if mutually_connected else request.user,
+    )
     return redirect('messaging:thread', pk=conversation.pk)
+
+
+@login_required
+@require_POST
+def accept_request(request, pk):
+    if not accept_message_request(request.user, pk):
+        raise Http404
+    messages.success(request, 'Message request accepted.')
+    return redirect('messaging:thread', pk=pk)
+
+
+@login_required
+@require_POST
+def decline_request(request, pk):
+    if not decline_message_request(request.user, pk):
+        raise Http404
+    messages.success(request, 'Message request declined.')
+    return redirect('messaging:requests')
+
+
+@login_required
+def message_attachment(request, pk):
+    attachment = get_object_or_404(
+        MessageAttachment.objects.select_related('message__conversation'), pk=pk
+    )
+    conversation = attachment.message.conversation
+    if not is_member(request.user, conversation):
+        raise Http404
+    if conversation.request_status == Conversation.RequestStatus.DECLINED:
+        raise Http404
+    if (
+        conversation.kind == Conversation.Kind.DIRECT
+        and conversation.request_status == Conversation.RequestStatus.PENDING
+        and conversation.request_sender_id != request.user.pk
+    ):
+        raise Http404
+    if conversation.kind == Conversation.Kind.DIRECT and not direct_participants_ok(
+        conversation, request.user
+    ):
+        raise Http404
+
+    try:
+        attachment.file.open('rb')
+    except (FileNotFoundError, OSError, ValueError):
+        raise Http404
+    filename = attachment.name or 'attachment'
+    is_image = attachment.kind == MessageAttachment.Kind.IMAGE
+    response = FileResponse(
+        attachment.file,
+        as_attachment=not is_image,
+        filename=filename if not is_image else None,
+        content_type='application/octet-stream' if not is_image else None,
+    )
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Cache-Control'] = 'private, no-store'
+    if is_image:
+        response['Content-Disposition'] = 'inline; filename="image"'
+    return response
 
 
 @login_required
@@ -474,6 +628,12 @@ def search_messages(request):
         results = (
             Message.objects.filter(
                 conversation__memberships__user=request.user,
+            )
+            .filter(
+                Q(conversation__kind=Conversation.Kind.GROUP)
+                | Q(conversation__request_status=Conversation.RequestStatus.ACCEPTED)
+            )
+            .filter(
                 is_deleted=False,
                 body__icontains=query,
             )

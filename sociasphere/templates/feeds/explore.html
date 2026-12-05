@@ -8,8 +8,9 @@
 {% block content %}
 <div class="socia-layout">
   <section aria-label="Explore">
+    {% include 'feeds/_mode_switcher.html' %}
     <h1 class="h4 mb-3">Explore</h1>
-    <p class="small text-secondary">Public posts, ordered by engagement with a recency weight.</p>
+    <p class="small text-secondary">Public posts are ordered by engagement (likes × 2, comments × 3, reposts × 4), weighted by freshness. Newer posts receive a higher recency weight.</p>
 
     <div id="feed">
       {% include 'feeds/_feed_page.html' %}

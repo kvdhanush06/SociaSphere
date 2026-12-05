@@ -7,6 +7,8 @@
 <div class="socia-layout">
   <section aria-label="Feed">
     <h1 class="visually-hidden">Your feed</h1>
+    {% include 'feeds/_mode_switcher.html' %}
+    <p class="small text-secondary">Following shows your own and followed accounts’ posts in newest-first order.</p>
 
     {% if user.is_authenticated %}
       <div class="post-card">

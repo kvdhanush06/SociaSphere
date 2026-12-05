@@ -14,10 +14,12 @@
         <img src="{{ avatar }}" class="avatar-sm" width="42" height="42" alt="">
         <div>
           <h1 class="h5 mb-0">{{ other.username }}</h1>
-          <p class="small text-secondary mb-0">
-            <span class="presence-dot {% if other_online %}online{% endif %}" aria-hidden="true"></span>
-            {% if other_online %}online{% else %}offline{% endif %}
-          </p>
+          {% if not is_pending_request %}
+            <p class="small text-secondary mb-0">
+              <span class="presence-dot {% if other_online %}online{% endif %}" aria-hidden="true"></span>
+              {% if other_online %}online{% else %}offline{% endif %}
+            </p>
+          {% endif %}
         </div>
       {% else %}
         <div>
@@ -51,6 +53,26 @@
       </div>
     </header>
 
+    {% if is_pending_request %}
+      <section class="alert alert-info" aria-live="polite">
+        {% if is_request_sender %}
+          Your message request is waiting for {{ other.username }}. You can send one message until they respond.
+        {% else %}
+          {{ other.username }} sent you a message request. Review it before accepting; they cannot send more messages until you decide.
+          <div class="d-flex gap-2 mt-2">
+            <form method="POST" action="{% url 'messaging:accept_request' conversation.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-primary">Accept request</button>
+            </form>
+            <form method="POST" action="{% url 'messaging:decline_request' conversation.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Decline</button>
+            </form>
+          </div>
+        {% endif %}
+      </section>
+    {% endif %}
+
     <div class="chat-box mb-3" id="chat-box" role="log" aria-live="polite" aria-label="Messages">
       {% for message in messages_qs %}
         <div class="chat-msg {% if message.sender_id == user.id %}mine{% else %}theirs{% endif %}"
@@ -67,9 +89,9 @@
             <p class="mb-1">{{ message.body|linebreaksbr }}</p>
             {% for attachment in message.attachments.all %}
               {% if attachment.kind == 'image' %}
-                <img src="{{ attachment.file.url }}" class="img-fluid rounded mt-1" alt="{{ attachment.name }}" loading="lazy">
+                <img src="{% url 'messaging:attachment' attachment.pk %}" class="img-fluid rounded mt-1" alt="{{ attachment.name }}" loading="lazy">
               {% else %}
-                <a href="{{ attachment.file.url }}" class="d-block small" download>
+                <a href="{% url 'messaging:attachment' attachment.pk %}" class="d-block small" download>
                   <i class="fa-solid fa-paperclip" aria-hidden="true"></i> {{ attachment.name|default:"attachment" }}
                 </a>
               {% endif %}
@@ -114,7 +136,7 @@
           </div>
         </div>
       {% empty %}
-        <p class="text-secondary">No messages yet. Say something.</p>
+        <p class="text-secondary">{% if can_reply %}No messages yet. Say something.{% else %}No messages yet.{% endif %}</p>
       {% endfor %}
     </div>
 
@@ -126,22 +148,25 @@
       </div>
     {% endif %}
 
-    <p class="typing-dot" id="typing-indicator" aria-live="polite"></p>
+    {% if can_reply %}
+      {% if realtime_enabled %}<p class="typing-dot" id="typing-indicator" aria-live="polite"></p>{% endif %}
+      <form method="POST" action="{% url 'messaging:send' conversation.pk %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="reply_to" id="reply-to" value="">
+        <label class="visually-hidden" for="message-body">Write a message</label>
+        <textarea class="form-control mb-2" id="message-body" name="body" rows="2" maxlength="2000"
+                  placeholder="Write a message"></textarea>
 
-    <form method="POST" action="{% url 'messaging:send' conversation.pk %}" enctype="multipart/form-data">
-      {% csrf_token %}
-      <input type="hidden" name="reply_to" id="reply-to" value="">
-      <label class="visually-hidden" for="message-body">Write a message</label>
-      <textarea class="form-control mb-2" id="message-body" name="body" rows="2" maxlength="2000"
-                placeholder="Write a message"></textarea>
-
-      <div class="d-flex gap-2 align-items-center">
-        <label class="visually-hidden" for="message-attachment">Attach a file</label>
-        <input class="form-control form-control-sm w-auto" type="file" id="message-attachment"
-               name="attachment" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.zip">
-        <button type="submit" class="btn btn-primary btn-sm ms-auto">Send</button>
-      </div>
-    </form>
+        <div class="d-flex gap-2 align-items-center">
+          <label class="visually-hidden" for="message-attachment">Attach a file</label>
+          <input class="form-control form-control-sm w-auto" type="file" id="message-attachment"
+                 name="attachment" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.zip">
+          <button type="submit" class="btn btn-primary btn-sm ms-auto">Send</button>
+        </div>
+      </form>
+    {% elif is_pending_request %}
+      <p class="small text-secondary">You can reply after the request is accepted.</p>
+    {% endif %}
 
     {% if is_group and can_administer %}
       <section class="post-card mt-4" aria-labelledby="group-admin-heading">
@@ -191,6 +216,7 @@
 {% endblock %}
 
 {% block scripts %}
+{% if realtime_enabled %}
 <script nonce="{{ CSP_NONCE }}">
   document.addEventListener('DOMContentLoaded', function () {
     var chat = document.getElementById('chat-box');
@@ -280,4 +306,5 @@
     }
   });
 </script>
+{% endif %}
 {% endblock %}

@@ -53,6 +53,7 @@ def home(request):
         'next_url': next_feed_url('feeds:home', next_cursor) if next_cursor else '',
         'has_next': has_next,
         'recommended': services.recommended_users(request.user, limit=5),
+        'active_feed_mode': 'following',
     }
     if _is_htmx(request):
         return HttpResponse(
@@ -72,6 +73,7 @@ def explore(request):
         'next_url': next_url,
         'has_next': has_next,
         'suggestions': services.recommended_users(viewer, limit=5) if viewer else None,
+        'active_feed_mode': 'explore',
     }
     if _is_htmx(request):
         return HttpResponse(_feed_fragment(request, posts, next_url))
@@ -103,5 +105,10 @@ def personalized(request):
     return render(
         request,
         'feeds/personalized.html',
-        {'posts': posts, 'next_url': next_url, 'has_next': has_next},
+        {
+            'posts': posts,
+            'next_url': next_url,
+            'has_next': has_next,
+            'active_feed_mode': 'personalized',
+        },
     )
