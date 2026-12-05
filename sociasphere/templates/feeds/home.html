@@ -41,14 +41,22 @@
           {% if form.errors %}
             <p class="text-danger small mt-2 mb-0">{{ form.errors|join:", " }}</p>
           {% endif %}
-        </form>
-
         <details class="mt-2">
           <summary class="small text-secondary">Attach media or start a poll</summary>
           <div class="mt-2">
             <label class="form-label small mb-1" for="composer-images">Images (up to 4)</label>
             <input class="form-control form-control-sm mb-2" type="file" name="images"
                    id="composer-images" accept="image/png,image/jpeg,image/gif,image/webp" multiple>
+
+            <fieldset class="border rounded p-2 mb-2">
+              <legend class="small px-1 mb-1">Alternative text, in image selection order (optional)</legend>
+              {% for image_number in "1234" %}
+                <label class="visually-hidden" for="composer-image-alt-{{ forloop.counter }}">Alternative text for image {{ forloop.counter }}</label>
+                <input class="form-control form-control-sm mb-1" type="text" maxlength="200"
+                       id="composer-image-alt-{{ forloop.counter }}" name="image_alt_text"
+                       placeholder="Image {{ forloop.counter }} description">
+              {% endfor %}
+            </fieldset>
 
             <label class="form-label small mb-1" for="composer-video">Video</label>
             <input class="form-control form-control-sm mb-2" type="file" name="video"
@@ -74,6 +82,7 @@
             </fieldset>
           </div>
         </details>
+        </form>
       </div>
     {% endif %}
 

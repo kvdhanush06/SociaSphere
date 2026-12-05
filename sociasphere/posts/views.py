@@ -85,6 +85,7 @@ def _handle_images(request, post, existing_count=0):
         return
 
     files = request.FILES.getlist('images')
+    alt_texts = request.POST.getlist('image_alt_text')
     if len(files) > room:
         messages.error(
             request,
@@ -93,7 +94,12 @@ def _handle_images(request, post, existing_count=0):
         files = files[:room]
 
     for offset, upload in enumerate(files):
-        image = PostImage(post=post, image=upload, order=existing_count + offset)
+        image = PostImage(
+            post=post,
+            image=upload,
+            order=existing_count + offset,
+            alt_text=(alt_texts[offset].strip()[:200] if offset < len(alt_texts) else ''),
+        )
         try:
             image.full_clean()
             image.save()
