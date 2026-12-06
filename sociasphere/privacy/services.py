@@ -1,9 +1,11 @@
 import json
+import logging
 
 from django.utils import timezone
 
-EXPORT_VERSION = 2
+EXPORT_VERSION = 3
 EXPORT_CHUNK_SIZE = 500
+logger = logging.getLogger(__name__)
 
 
 def _iso_timestamp(value):
@@ -34,11 +36,28 @@ def user_export_data(user, row_count=None):
     fields and the account object. It is updated as each collection row is
     emitted, so a completed stream has an accurate count.
     """
-    from communities.models import CommunityMember
+    from communities.models import (
+        CommunityEvent,
+        CommunityBan,
+        CommunityInvite,
+        CommunityJoinRequest,
+        CommunityMember,
+        CommunityModAction,
+        CommunityResource,
+    )
     from graphs.models import Block, CloseFriend, Follow, FollowRequest, Mute, Restrict
     from messaging.models import ConversationMember, Message, MessageReaction
+    from moderation.models import ModerationAppeal, Report, UserBan, UserWarning
     from notifications.models import Notification
-    from posts.models import Comment, CommentLike, Poll, PollVote, Post
+    from posts.models import (
+        Comment,
+        CommentLike,
+        Poll,
+        PollVote,
+        Post,
+        PostEditHistory,
+        PostView,
+    )
 
     row_count = row_count if row_count is not None else [0]
 
@@ -71,10 +90,17 @@ def user_export_data(user, row_count=None):
                 'cover': getattr(getattr(profile, 'cover_image', None), 'name', None)
                 or None,
             },
+            'theme': getattr(profile, 'theme', ''),
+            'is_verified': getattr(profile, 'is_verified', False),
+            'skills_sync_status': getattr(profile, 'skills_sync_status', ''),
+            'skills_synced_at': _iso_timestamp(
+                getattr(profile, 'skills_synced_at', None)
+            ),
             'featured_post_ids': (
                 list(profile.featured_posts.values_list('id', flat=True))
                 if profile else []
             ),
+            'pinned_post_id': getattr(profile, 'pinned_post_id', None),
             'links': {
                 'homepage': getattr(profile, 'homepage_link', '') or '',
                 'facebook': getattr(profile, 'facebook_link', '') or '',
@@ -99,6 +125,20 @@ def user_export_data(user, row_count=None):
         default=str,
         indent=2,
     ).lstrip()
+    yield ',\n'
+
+    yield '  "post_edit_history": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'post_id': revision.post_id,
+            'body': revision.body,
+            'edited_at': _iso_timestamp(revision.edited_at),
+        }
+        for revision in PostEditHistory.objects.filter(post__user=user).iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
+    )
     yield ',\n'
 
     yield '  "posts": \n'
@@ -129,6 +169,19 @@ def user_export_data(user, row_count=None):
         for post in Post.objects.filter(user=user)
         .select_related('community', 'video')
         .prefetch_related('images').iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "post_views": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'post_id': view.post_id,
+            'viewed_at': _iso_timestamp(view.viewed_at),
+        }
+        for view in PostView.objects.filter(viewer=user).iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
     )
     yield ',\n'
 
@@ -265,9 +318,13 @@ def user_export_data(user, row_count=None):
         ('following', Follow.objects.filter(follower=user), 'following'),
         ('followers', Follow.objects.filter(following=user), 'follower'),
         ('blocked', Block.objects.filter(blocker=user), 'blocked'),
+        ('blocking_you', Block.objects.filter(blocked=user), 'blocker'),
         ('muted', Mute.objects.filter(muter=user), 'muted'),
+        ('muted_you', Mute.objects.filter(muted=user), 'muter'),
         ('restricted', Restrict.objects.filter(restrictor=user), 'restricted'),
+        ('restricting_you', Restrict.objects.filter(restricted=user), 'restrictor'),
         ('close_friends', CloseFriend.objects.filter(owner=user), 'friend'),
+        ('added_you_as_close_friend', CloseFriend.objects.filter(friend=user), 'owner'),
     )
     for index, (label, queryset, field) in enumerate(graph_sections):
         if index:
@@ -316,6 +373,211 @@ def user_export_data(user, row_count=None):
             'community'
         ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
+    yield ',\n'
+
+    yield '  "communities_created": \n'
+    yield '    '
+    from communities.models import Community
+
+    yield from format_rows(
+        {
+            'slug': community.slug,
+            'name': community.name,
+            'description': community.description,
+            'visibility': str(community.visibility),
+            'created_at': _iso_timestamp(community.created_at),
+        }
+        for community in Community.objects.filter(created_by=user).iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
+    )
+    yield ',\n'
+
+    yield '  "community_invites_sent": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'community': invite.community.slug,
+            'invitee': invite.invitee.username,
+            'accepted': invite.accepted,
+            'created_at': _iso_timestamp(invite.created_at),
+        }
+        for invite in CommunityInvite.objects.filter(inviter=user).select_related(
+            'community', 'invitee'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "community_invites_received": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'community': invite.community.slug,
+            'inviter': invite.inviter.username if invite.inviter else None,
+            'accepted': invite.accepted,
+            'created_at': _iso_timestamp(invite.created_at),
+        }
+        for invite in CommunityInvite.objects.filter(invitee=user).select_related(
+            'community', 'inviter'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "community_join_requests": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'community': join_request.community.slug,
+            'created_at': _iso_timestamp(join_request.created_at),
+        }
+        for join_request in CommunityJoinRequest.objects.filter(user=user).select_related(
+            'community'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "community_bans_received": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'community': ban.community.slug,
+            'reason': ban.reason,
+            'created_by': ban.created_by.username if ban.created_by else None,
+            'created_at': _iso_timestamp(ban.created_at),
+        }
+        for ban in CommunityBan.objects.filter(user=user).select_related(
+            'community', 'created_by'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "community_events_created": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'community': event.community.slug,
+            'title': event.title,
+            'description': event.description,
+            'starts_at': _iso_timestamp(event.starts_at),
+            'ends_at': _iso_timestamp(event.ends_at),
+            'created_at': _iso_timestamp(event.created_at),
+        }
+        for event in CommunityEvent.objects.filter(created_by=user).select_related(
+            'community'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "community_resources_added": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'community': resource.community.slug,
+            'title': resource.title,
+            'url': resource.url,
+            'note': resource.note,
+            'created_at': _iso_timestamp(resource.created_at),
+        }
+        for resource in CommunityResource.objects.filter(added_by=user).select_related(
+            'community'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "community_moderation_actions": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'community': action.community.slug,
+            'kind': str(action.kind),
+            'target_id': action.target_id,
+            'detail': action.detail,
+            'created_at': _iso_timestamp(action.created_at),
+        }
+        for action in CommunityModAction.objects.filter(moderator=user).select_related(
+            'community'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "reports_filed": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'target_type': report.target_content_type.model,
+            'target_id': report.target_object_id,
+            'reason': str(report.reason),
+            'details': report.details,
+            'status': str(report.status),
+            'created_at': _iso_timestamp(report.created_at),
+            'updated_at': _iso_timestamp(report.updated_at),
+        }
+        for report in Report.objects.filter(reporter=user).select_related(
+            'target_content_type'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "moderation_appeals": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'action': str(appeal.action.action),
+            'statement': appeal.statement,
+            'status': str(appeal.status),
+            'resolution_reason': appeal.resolution_reason,
+            'created_at': _iso_timestamp(appeal.created_at),
+            'updated_at': _iso_timestamp(appeal.updated_at),
+        }
+        for appeal in ModerationAppeal.objects.filter(user=user).select_related(
+            'action'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "moderation_warnings": \n'
+    yield '    '
+    yield from format_rows(
+        {
+            'reason': warning.reason,
+            'moderator': warning.moderator.username if warning.moderator else None,
+            'created_at': _iso_timestamp(warning.created_at),
+        }
+        for warning in UserWarning.objects.filter(user=user).select_related(
+            'moderator'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "account_bans": \n'
+    yield '    '
+    ban = UserBan.objects.filter(user=user).select_related('moderator').first()
+    yield from format_rows(
+        [
+            {
+                'reason': ban.reason,
+                'moderator': ban.moderator.username if ban.moderator else None,
+                'created_at': _iso_timestamp(ban.created_at),
+                'lifted_at': _iso_timestamp(ban.lifted_at),
+            }
+        ] if ban else []
+    )
+    yield ',\n'
+
+    yield '  "account_deletion_request": \n'
+    yield '    '
+    from .models import DeletionRequest
+
+    deletion_request = DeletionRequest.objects.filter(user=user).first()
+    yield json.dumps(
+        {
+            'requested_at': _iso_timestamp(deletion_request.requested_at),
+            'effective_at': _iso_timestamp(deletion_request.effective_at),
+            'cancelled_at': _iso_timestamp(deletion_request.cancelled_at),
+        } if deletion_request else None,
+        default=str,
+        indent=2,
+    ).lstrip()
     yield ',\n'
 
     yield '  "conversations": \n'
@@ -369,6 +631,7 @@ def delete_user_now(user):
     from django.contrib.auth.models import User
 
     from core.storage import delete_file
+    from django.core.cache import cache
     from messaging.models import MessageAttachment
     from posts.models import Post, PostImage, PostVideo
 
@@ -396,6 +659,14 @@ def delete_user_now(user):
     for name in media_names:
         delete_file(name)
 
+    for key in (
+        'interests:%s' % user.pk,
+        'notif:unread:%s' % user.pk,
+        'unread-msgs:%s' % user.pk,
+        'presence:user:%s' % user.pk,
+    ):
+        cache.delete(key)
+
     User.objects.filter(pk=user.pk).delete()
 
 
@@ -410,6 +681,13 @@ def process_due_deletions(now=None):
 
     deleted = 0
     for request in due:
-        delete_user_now(request.user)
-        deleted += 1
+        try:
+            delete_user_now(request.user)
+        except Exception:
+            logger.exception(
+                'Account deletion failed for request %s; it will be retried',
+                request.pk,
+            )
+        else:
+            deleted += 1
     return deleted

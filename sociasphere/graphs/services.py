@@ -131,12 +131,14 @@ def block(actor, target_user):
     FollowRequest.objects.filter(requester=target_user, target=actor).delete()
     recount(actor)
     recount(target_user)
+    _invalidate_notification_badges(actor.id, target_user.id)
     return 'blocked'
 
 
 @transaction.atomic
 def unblock(actor, target_user):
     Block.objects.filter(blocker=actor, blocked=target_user).delete()
+    _invalidate_notification_badges(actor.id, target_user.id)
     return 'unblocked'
 
 
@@ -145,13 +147,22 @@ def mute(actor, target_user):
     if actor.id == target_user.id:
         return 'self'
     Mute.objects.get_or_create(muter=actor, muted=target_user)
+    _invalidate_notification_badges(actor.id)
     return 'muted'
 
 
 @transaction.atomic
 def unmute(actor, target_user):
     Mute.objects.filter(muter=actor, muted=target_user).delete()
+    _invalidate_notification_badges(actor.id)
     return 'unmuted'
+
+
+def _invalidate_notification_badges(*user_ids):
+    from notifications.services import invalidate_badge
+
+    for user_id in user_ids:
+        invalidate_badge(user_id)
 
 
 @transaction.atomic

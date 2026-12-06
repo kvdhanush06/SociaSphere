@@ -40,18 +40,28 @@ def _resolve_target_url(url):
 
 
 def unread_count(user):
-    from .models import Notification
-
     key = 'notif:unread:%s' % user.pk
     value = cache.get(key)
     if value is None:
-        value = Notification.objects.filter(recipient=user, is_read=False).count()
+        value = visible_notifications(user).filter(is_read=False).count()
         cache.set(key, value, UNREAD_CACHE_SECONDS)
     return value
 
 
 def invalidate_badge(user_id):
     cache.delete('notif:unread:%s' % user_id)
+
+
+def visible_notifications(user):
+    from django.db.models import Q
+
+    from graphs.models import Block
+    from .models import Notification
+
+    hidden_ids = Block.hidden_author_ids(user)
+    return Notification.objects.filter(recipient=user).filter(
+        Q(actor__isnull=True) | ~Q(actor_id__in=hidden_ids)
+    )
 
 
 def push_realtime(recipient_id, payload):
@@ -165,6 +175,11 @@ def notify(
         return None
     if actor is not None and actor.pk == recipient_pk:
         return None
+    if actor is not None:
+        from graphs.models import Block
+
+        if actor.pk in Block.hidden_author_ids(recipient or recipient_pk):
+            return None
     if not _recipient_wants(recipient_pk, verb):
         return None
 

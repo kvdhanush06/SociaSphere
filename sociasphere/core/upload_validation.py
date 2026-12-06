@@ -97,11 +97,17 @@ def validate_video_upload(uploaded_file):
     if getattr(uploaded_file, 'content_type', '') not in ALLOWED_VIDEO_CONTENT_TYPES:
         raise ValueError('Upload an MP4 or WebM video.')
 
-    # Both containers carry an 'ftyp' box near the start, which is enough to
-    # keep a renamed executable out without decoding the whole file.
-    head = uploaded_file.read(32)
+    content_type = getattr(uploaded_file, 'content_type', '')
+    head = uploaded_file.read(4096)
     _reset(uploaded_file)
-    if b'ftyp' not in head:
+
+    is_mp4 = content_type == 'video/mp4' and len(head) >= 12 and head[4:8] == b'ftyp'
+    is_webm = (
+        content_type == 'video/webm'
+        and head.startswith(b'\x1aE\xdf\xa3')
+        and b'webm' in head.lower()
+    )
+    if not (is_mp4 or is_webm):
         raise ValueError('That file is not a valid MP4 or WebM video.')
 
 

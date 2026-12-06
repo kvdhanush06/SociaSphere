@@ -11,6 +11,7 @@ from posts.models import Post
 TRENDING_CACHE_SECONDS = 300
 INTEREST_CACHE_SECONDS = 60 * 60 * 24 * 14
 MAX_INTERESTS = 30
+RANKING_POLICY_VERSION = 1
 RANK_CANDIDATES = 500
 PERSONALIZED_CANDIDATES = 600
 LIKE_WEIGHT = 2
@@ -182,7 +183,11 @@ def ranked_feed_page(user, cursor, page_size):
 
 
 def trending_post_ids(limit=20, window_hours=24):
-    cache_key = 'trending:posts'
+    cache_key = 'trending:posts:v%d:%d:%d' % (
+        RANKING_POLICY_VERSION,
+        limit,
+        window_hours,
+    )
     ids = cache.get(cache_key)
     if ids is None:
         cutoff = timezone.now() - timezone.timedelta(hours=window_hours)
@@ -219,7 +224,7 @@ def recommended_users(user, limit=6):
     )
     base = Profile.objects.exclude(user=user).filter(
         is_private=False, suspended_until__isnull=True
-    )
+    ).exclude(user_id__in=hidden_author_ids(user))
 
     if not following_ids:
         return (
