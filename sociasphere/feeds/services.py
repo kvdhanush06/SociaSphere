@@ -13,6 +13,9 @@ INTEREST_CACHE_SECONDS = 60 * 60 * 24 * 14
 MAX_INTERESTS = 30
 RANK_CANDIDATES = 500
 PERSONALIZED_CANDIDATES = 600
+LIKE_WEIGHT = 2
+COMMENT_WEIGHT = 3
+REPOST_WEIGHT = 4
 
 
 def _base_queryset():
@@ -97,11 +100,19 @@ def community_feed(community, user=None):
 
 
 def engagement_terms():
-    return F('like_count') * 2 + F('comment_count') * 3 + F('repost_count') * 4
+    return (
+        F('like_count') * LIKE_WEIGHT
+        + F('comment_count') * COMMENT_WEIGHT
+        + F('repost_count') * REPOST_WEIGHT
+    )
 
 
 def _engagement(post):
-    return post.like_count * 2 + post.comment_count * 3 + post.repost_count * 4
+    return (
+        post.like_count * LIKE_WEIGHT
+        + post.comment_count * COMMENT_WEIGHT
+        + post.repost_count * REPOST_WEIGHT
+    )
 
 
 def _recency_decay(post, now):

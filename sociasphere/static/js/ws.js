@@ -5,88 +5,89 @@ window.SociaWS = (function () {
   const BACKOFF_MAX_MS = 15000;
   const HEARTBEAT_MS = 30000;
 
-  function urlFor(path) {
-    return `${window.SOCIA_WS_SCHEME}://${location.host}${path}`;
+  function urlFor(websocketPath) {
+    return `${window.SOCIA_WS_SCHEME}://${location.host}${websocketPath}`;
   }
 
-  function dial(path, handlers) {
-    let socket = null;
-    let backoff = BACKOFF_MIN_MS;
-    let heartbeat = null;
-    let closedByUs = false;
+  function dial(websocketPath, eventHandlers) {
+    let webSocket = null;
+    let reconnectDelayMs = BACKOFF_MIN_MS;
+    let heartbeatIntervalId = null;
+    let closedByClient = false;
 
     function stopHeartbeat() {
-      if (heartbeat !== null) {
-        clearInterval(heartbeat);
-        heartbeat = null;
+      if (heartbeatIntervalId !== null) {
+        clearInterval(heartbeatIntervalId);
+        heartbeatIntervalId = null;
       }
     }
 
-    function open() {
-      socket = new WebSocket(urlFor(path));
+    function openSocket() {
+      webSocket = new WebSocket(urlFor(websocketPath));
 
-      socket.onopen = function () {
-        backoff = BACKOFF_MIN_MS;
+      webSocket.onopen = function () {
+        reconnectDelayMs = BACKOFF_MIN_MS;
         stopHeartbeat();
-        heartbeat = setInterval(function () {
-          if (socket && socket.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify({ type: 'ping' }));
+        heartbeatIntervalId = setInterval(function () {
+          if (webSocket && webSocket.readyState === WebSocket.OPEN) {
+            webSocket.send(JSON.stringify({ type: 'ping' }));
           }
         }, HEARTBEAT_MS);
       };
 
-      socket.onmessage = function (event) {
-        let payload;
+      webSocket.onmessage = function (messageEvent) {
+        let messageData;
         try {
-          payload = JSON.parse(event.data);
-        } catch (err) {
+          messageData = JSON.parse(messageEvent.data);
+        } catch (error) {
           return;
         }
-        if (handlers && handlers.onEvent) {
-          handlers.onEvent(payload);
+        if (eventHandlers && eventHandlers.onEvent) {
+          eventHandlers.onEvent(messageData);
         }
       };
 
-      socket.onclose = function () {
+      webSocket.onclose = function () {
         stopHeartbeat();
-        if (closedByUs) {
+        if (closedByClient) {
           return;
         }
-        setTimeout(open, backoff);
-        backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+        setTimeout(openSocket, reconnectDelayMs);
+        reconnectDelayMs = Math.min(reconnectDelayMs * 2, BACKOFF_MAX_MS);
       };
 
-      socket.onerror = function () {
-        if (socket) {
-          socket.close();
+      webSocket.onerror = function () {
+        if (webSocket) {
+          webSocket.close();
         }
       };
     }
 
-    open();
+    openSocket();
 
     return {
-      send: function (payload) {
-        if (socket && socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify(payload));
+      send: function (messageData) {
+        if (webSocket && webSocket.readyState === WebSocket.OPEN) {
+          webSocket.send(JSON.stringify(messageData));
         }
       },
       close: function () {
-        closedByUs = true;
+        closedByClient = true;
         stopHeartbeat();
-        if (socket) {
-          socket.close();
+        if (webSocket) {
+          webSocket.close();
         }
       },
     };
   }
 
   return {
-    connectNotifications: function (onEvent) {
-      return dial('/ws/notifications/', { onEvent: onEvent });
+    connectNotifications: function (handleNotification) {
+      return dial('/ws/notifications/', { onEvent: handleNotification });
     },
-    connectChat: function (conversationId, onEvent) {
-      return dial('/ws/conversation/' + conversationId + '/', { onEvent: onEvent });
+    connectChat: function (conversationId, handleChatEvent) {
+      const websocketPath = '/ws/conversation/' + conversationId + '/';
+      return dial(websocketPath, { onEvent: handleChatEvent });
     },
   };
 })();

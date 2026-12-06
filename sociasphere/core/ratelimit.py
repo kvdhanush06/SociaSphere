@@ -1,5 +1,7 @@
 import functools
+import logging
 import threading
+import time
 
 from django.core.cache import cache
 
@@ -18,8 +20,6 @@ def _bump_fallback(cache_key, window_seconds):
     A single process is not a shared limit, so it does not replace Redis, but it
     still stops one worker from being hammered while Redis is down.
     """
-    import time
-
     counters = _fallback_counters()
     now = time.monotonic()
     value, expires_at = counters.get(cache_key, (0, now + window_seconds))
@@ -48,8 +48,6 @@ def allow(key, limit, window_seconds):
     except Exception:
         # Redis being down must not take the site with it, but silently allowing
         # everything would turn an outage into an open door, so say so.
-        import logging
-
         logging.getLogger('sociasphere.ratelimit').error(
             'cache unavailable, using in-process fallback for %s', key
         )

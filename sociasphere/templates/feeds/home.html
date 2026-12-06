@@ -136,77 +136,85 @@
 {% if user.is_authenticated %}
 <script nonce="{{ CSP_NONCE }}">
   document.addEventListener('DOMContentLoaded', function () {
-    var feed = document.getElementById('feed');
-    var skeleton = document.querySelector('.socia-feed-skeleton');
-    if (!feed) { return; }
+    const feedElement = document.getElementById('feed');
+    const feedSkeleton = document.querySelector('.socia-feed-skeleton');
+    if (!feedElement) { return; }
 
-    feed.addEventListener('htmx:beforeRequest', function (event) {
-      if (event.detail.elt && event.detail.elt.tagName === 'DIV' && skeleton) {
-        skeleton.style.display = '';
+    feedElement.addEventListener('htmx:beforeRequest', function (requestEvent) {
+      if (
+        requestEvent.detail.elt
+        && requestEvent.detail.elt.tagName === 'DIV'
+        && feedSkeleton
+      ) {
+        feedSkeleton.style.display = '';
       }
     });
-    feed.addEventListener('htmx:afterSwap', function () {
-      if (skeleton) { skeleton.style.display = 'none'; }
+    feedElement.addEventListener('htmx:afterSwap', function () {
+      if (feedSkeleton) { feedSkeleton.style.display = 'none'; }
     });
   });
 
-  SociaWS.connectNotifications(function (event) {
-    if (event.kind !== 'notification') { return; }
-    var badge = document.querySelector('.js-notif-badge');
-    if (!badge) { return; }
-    var current = parseInt(badge.textContent || '0', 10) || 0;
-    badge.textContent = String(current + 1);
-    badge.classList.remove('d-none');
+  SociaWS.connectNotifications(function (notificationEvent) {
+    if (notificationEvent.kind !== 'notification') { return; }
+    const notificationBadge = document.querySelector('.js-notif-badge');
+    if (!notificationBadge) { return; }
+    const unreadCount = parseInt(notificationBadge.textContent || '0', 10) || 0;
+    notificationBadge.textContent = String(unreadCount + 1);
+    notificationBadge.classList.remove('d-none');
   });
 
   {% if GIF_SEARCH_ENABLED %}
   (function () {
-    var input = document.getElementById('gif-search');
-    var button = document.getElementById('gif-search-btn');
-    var results = document.getElementById('gif-results');
-    var hidden = document.getElementById('gif-url');
-    if (!input || !button || !results) { return; }
+    const searchInput = document.getElementById('gif-search');
+    const searchButton = document.getElementById('gif-search-btn');
+    const resultsList = document.getElementById('gif-results');
+    const gifUrlInput = document.getElementById('gif-url');
+    if (!searchInput || !searchButton || !resultsList) { return; }
 
-    function pick(url) {
-      hidden.value = url;
-      results.querySelectorAll('li').forEach(function (node) { node.remove(); });
-      var note = document.createElement('li');
-      note.className = 'small text-secondary';
-      note.textContent = 'GIF attached. Clear it by searching again.';
-      results.appendChild(note);
+    function pick(selectedGifUrl) {
+      gifUrlInput.value = selectedGifUrl;
+      resultsList.querySelectorAll('li').forEach(function (listItem) {
+        listItem.remove();
+      });
+      const attachedGifNote = document.createElement('li');
+      attachedGifNote.className = 'small text-secondary';
+      attachedGifNote.textContent = 'GIF attached. Clear it by searching again.';
+      resultsList.appendChild(attachedGifNote);
     }
 
     function search() {
-      var query = input.value.trim();
-      if (!query) { return; }
-      results.textContent = 'Searching...';
-      fetch("{% url 'posts:gif_search' %}?q=" + encodeURIComponent(query), {
+      const searchTerm = searchInput.value.trim();
+      if (!searchTerm) { return; }
+      resultsList.textContent = 'Searching...';
+      fetch("{% url 'posts:gif_search' %}?q=" + encodeURIComponent(searchTerm), {
         headers: { 'HX-Request': 'true' },
       })
         .then(function (response) { return response.json(); })
-        .then(function (data) {
-          results.textContent = '';
-          (data.results || []).forEach(function (item) {
-            var item_node = document.createElement('li');
-            var button_node = document.createElement('button');
-            button_node.type = 'button';
-            button_node.className = 'btn btn-outline-secondary btn-sm';
-            button_node.textContent = item.description || 'GIF';
-            button_node.addEventListener('click', function () { pick(item.url); });
-            item_node.appendChild(button_node);
-            results.appendChild(item_node);
+        .then(function (searchResults) {
+          resultsList.textContent = '';
+          (searchResults.results || []).forEach(function (gifResult) {
+            const resultListItem = document.createElement('li');
+            const resultButton = document.createElement('button');
+            resultButton.type = 'button';
+            resultButton.className = 'btn btn-outline-secondary btn-sm';
+            resultButton.textContent = gifResult.description || 'GIF';
+            resultButton.addEventListener('click', function () {
+              pick(gifResult.url);
+            });
+            resultListItem.appendChild(resultButton);
+            resultsList.appendChild(resultListItem);
           });
-          if (!results.children.length) {
-            results.textContent = 'No matches.';
+          if (!resultsList.children.length) {
+            resultsList.textContent = 'No matches.';
           }
         })
-        .catch(function () { results.textContent = 'GIF search is unavailable.'; });
+        .catch(function () { resultsList.textContent = 'GIF search is unavailable.'; });
     }
 
-    button.addEventListener('click', search);
-    input.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
+    searchButton.addEventListener('click', search);
+    searchInput.addEventListener('keydown', function (keyboardEvent) {
+      if (keyboardEvent.key === 'Enter') {
+        keyboardEvent.preventDefault();
         search();
       }
     });

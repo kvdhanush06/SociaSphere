@@ -45,7 +45,7 @@ def search(request):
     viewer = request.user if request.user.is_authenticated else None
 
     if search_type == 'users':
-        queryset = Profile.objects.filter(
+        profiles = Profile.objects.filter(
             Q(user__username__icontains=query)
             | Q(user__first_name__icontains=query)
             | Q(user__last_name__icontains=query)
@@ -53,15 +53,12 @@ def search(request):
             is_private=False,
             suspended_until__isnull=True,
         ).select_related('user')
-        if viewer is not None:
-            from graphs.models import Block
-
-            queryset = queryset.exclude(user_id__in=hidden_author_ids(viewer))
-        items = queryset.order_by('-follower_count')
+        profiles = _exclude_hidden_profiles(profiles, viewer)
+        items = profiles.order_by('-follower_count')
 
     elif search_type == 'creators':
         # Creators are the accounts that actually publish, ranked by output.
-        queryset = (
+        profiles = (
             Profile.objects.filter(
                 Q(user__username__icontains=query)
                 | Q(user__first_name__icontains=query)
@@ -75,9 +72,7 @@ def search(request):
             .select_related('user')
             .order_by('-published', '-follower_count')
         )
-        if viewer is not None:
-            queryset = queryset.exclude(user_id__in=hidden_author_ids(viewer))
-        items = queryset
+        items = _exclude_hidden_profiles(profiles, viewer)
 
     elif search_type == 'tags':
         items = (
@@ -129,6 +124,12 @@ def hidden_author_ids(viewer):
     blocked = Block.objects.filter(blocker=viewer).values_list('blocked_id', flat=True)
     blockers = Block.objects.filter(blocked=viewer).values_list('blocker_id', flat=True)
     return set(blocked) | set(blockers)
+
+
+def _exclude_hidden_profiles(profiles, viewer):
+    if viewer is None:
+        return profiles
+    return profiles.exclude(user_id__in=hidden_author_ids(viewer))
 
 
 def hashtag_page(request, tag):

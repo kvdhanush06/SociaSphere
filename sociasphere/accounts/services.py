@@ -10,6 +10,7 @@ import json
 import logging
 
 from django.conf import settings
+from django.utils import timezone
 
 log = logging.getLogger('sociasphere.skills')
 
@@ -70,8 +71,6 @@ def sync_skills_to_cloud_service(profile):
     payload = json.dumps({'skills': skills, 'username': profile.user.username})
     try:
         push_func(profile.user.id, payload)
-        profile.skills_synced_at = None
-        from django.utils import timezone
         profile.skills_synced_at = timezone.now()
         profile.skills_sync_status = 'synced'
         profile.save(update_fields=['skills_synced_at', 'skills_sync_status'])
@@ -92,10 +91,8 @@ def pull_skills_from_cloud_service(profile):
 
     # Use local backend functions if no external backend
     if SKILLS_CLOUD_BACKEND == '' or backend_module is _local_backend:
-        push_func = _local_push_skills
         pull_func = _local_pull_skills
     else:
-        push_func = getattr(backend_module, 'push_skills', None)
         pull_func = getattr(backend_module, 'pull_skills', None)
         if pull_func is None:
             log.warning('Backend %s missing required functions', SKILLS_CLOUD_BACKEND)
@@ -110,8 +107,6 @@ def pull_skills_from_cloud_service(profile):
         if not isinstance(skills, list):
             return profile.skill_list
         profile.skills = ', '.join(skills)
-        profile.skills_synced_at = None
-        from django.utils import timezone
         profile.skills_synced_at = timezone.now()
         profile.skills_sync_status = 'synced'
         profile.save(update_fields=['skills', 'skills_synced_at', 'skills_sync_status'])

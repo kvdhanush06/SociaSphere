@@ -249,8 +249,7 @@ CSP = {
 # Set to 1 to send the policy as report-only while tuning it.
 CSP_REPORT_ONLY = env_flag('CSP_REPORT_ONLY', False)
 
-# Bytes. Kept in one place so the upload forms, the validators and the
-# documentation cannot disagree about what is accepted.
+# Bytes. Upload forms and validators share these limits.
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 4096 * 4096
 MAX_IMAGES_PER_POST = 4

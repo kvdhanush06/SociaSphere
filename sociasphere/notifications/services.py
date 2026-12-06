@@ -111,6 +111,18 @@ def group_key_for(verb, target, actor):
     return digest[:40]
 
 
+def _realtime_payload(notification, verb, actor):
+    return {
+        'id': notification.id,
+        'verb': verb,
+        'actor': actor.username if actor else None,
+        'url': notification.url,
+        'message': notification.message,
+        'group_count': notification.group_count,
+        'created_at': notification.created_at.isoformat(),
+    }
+
+
 @transaction.atomic
 def notify(
     recipient=None,
@@ -171,18 +183,7 @@ def notify(
             existing.is_read = False
             existing.save(update_fields=['group_count', 'is_read'])
             invalidate_badge(recipient_pk)
-            push_realtime(
-                recipient_pk,
-                {
-                    'id': existing.id,
-                    'verb': verb,
-                    'actor': actor.username if actor else None,
-                    'url': existing.url,
-                    'message': existing.message,
-                    'group_count': existing.group_count,
-                    'created_at': existing.created_at.isoformat(),
-                },
-            )
+            push_realtime(recipient_pk, _realtime_payload(existing, verb, actor))
             return existing
 
     try:
@@ -212,15 +213,6 @@ def notify(
 
     invalidate_badge(notification.recipient_id)
     push_realtime(
-        notification.recipient_id,
-        {
-            'id': notification.id,
-            'verb': verb,
-            'actor': actor.username if actor else None,
-            'url': notification.url,
-            'message': notification.message,
-            'group_count': notification.group_count,
-            'created_at': notification.created_at.isoformat(),
-        },
+        notification.recipient_id, _realtime_payload(notification, verb, actor)
     )
     return notification
