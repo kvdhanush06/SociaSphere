@@ -272,12 +272,32 @@ def delete_user_now(user):
     from django.contrib.auth.models import User
 
     from core.storage import delete_file
+    from messaging.models import MessageAttachment
+    from posts.models import Post, PostImage, PostVideo
 
-    from posts.models import Post
+    profile = getattr(user, 'profile', None)
+    if profile is not None:
+        for field_name in ('profile_image', 'cover_image'):
+            media = getattr(profile, field_name)
+            if media:
+                delete_file(media.name)
 
-    for post in Post.objects.filter(user=user).prefetch_related('images'):
-        for image in post.images.all():
-            delete_file(image.image)
+    # User and post foreign-key cascades remove database rows but Django does
+    # not remove their stored objects. Collect every user-owned media path
+    # before deleting the account, including media attached to sent messages.
+    media_names = list(
+        PostImage.objects.filter(post__user=user).values_list('image', flat=True)
+    )
+    media_names.extend(
+        PostVideo.objects.filter(post__user=user).values_list('video', flat=True)
+    )
+    media_names.extend(
+        MessageAttachment.objects.filter(message__sender=user).values_list(
+            'file', flat=True
+        )
+    )
+    for name in media_names:
+        delete_file(name)
 
     User.objects.filter(pk=user.pk).delete()
 
