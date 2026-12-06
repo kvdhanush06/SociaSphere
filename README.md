@@ -119,7 +119,7 @@ python manage.py runserver
 SECRET_KEY=change-me DEBUG=true python -m daphne -p 8000 sociasphere.asgi:application
 ```
 
-`SECRET_KEY` is optional in `DEBUG`/test mode but **required** in production.
+`SECRET_KEY` is optional in local `DEBUG` mode but **required** in production.
 
 ## Environment Variables
 
@@ -143,15 +143,6 @@ Two management commands should run on a schedule (cron, Render cron jobs, etc.):
 python manage.py publish_scheduled_posts   # publish posts whose scheduled time has passed
 python manage.py process_deletions         # finalize account deletions after the 14-day grace period
 ```
-
-## Testing
-
-```bash
-cd sociasphere
-SECRET_KEY=dev-secret-key python manage.py test
-```
-
-The suite covers auth, posting, social graph, feeds, messaging, notifications, communities, moderation, privacy, discovery, and SEO.
 
 ## Security Highlights
 
