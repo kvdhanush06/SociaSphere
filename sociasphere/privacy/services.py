@@ -6,17 +6,8 @@ EXPORT_VERSION = 2
 EXPORT_CHUNK_SIZE = 500
 
 
-def _iso(value):
+def _iso_timestamp(value):
     return value.isoformat() if value else None
-
-
-def _chunked(rows):
-    yield '['
-    for index, row in enumerate(rows):
-        if index:
-            yield ','
-        yield json.dumps(row, default=str)
-    yield ']'
 
 
 def _chunked_formatted(rows):
@@ -63,8 +54,8 @@ def user_export_data(user):
             'first_name': user.first_name,
             'last_name': user.last_name,
             'is_active': user.is_active,
-            'date_joined': _iso(user.date_joined),
-            'last_login': _iso(user.last_login),
+            'date_joined': _iso_timestamp(user.date_joined),
+            'last_login': _iso_timestamp(user.last_login),
             'bio': getattr(profile, 'profile_bio', '') or '',
             'location': getattr(profile, 'location', '') or '',
             'skills': getattr(profile, 'skills', '') or '',
@@ -110,9 +101,9 @@ def user_export_data(user):
         {
             'id': post.pk,
             'body': post.body,
-            'created_at': _iso(post.created_at),
-            'scheduled_at': _iso(post.scheduled_at),
-            'edited_at': _iso(post.edited_at),
+            'created_at': _iso_timestamp(post.created_at),
+            'scheduled_at': _iso_timestamp(post.scheduled_at),
+            'edited_at': _iso_timestamp(post.edited_at),
             'state': str(post.state),
             'visibility': str(post.visibility),
             'language': post.language,
@@ -143,8 +134,8 @@ def user_export_data(user):
             'post_id': comment.post_id,
             'parent_id': comment.parent_id,
             'body': comment.body,
-            'created_at': _iso(comment.created_at),
-            'edited_at': _iso(comment.edited_at),
+            'created_at': _iso_timestamp(comment.created_at),
+            'edited_at': _iso_timestamp(comment.edited_at),
             'is_deleted': comment.is_deleted,
             'like_count': comment.like_count,
         }
@@ -189,7 +180,7 @@ def user_export_data(user):
     yield from _chunked_formatted(
         {
             'post_id': poll.post_id,
-            'expires_at': _iso(poll.expires_at),
+            'expires_at': _iso_timestamp(poll.expires_at),
             'options': [
                 {'text': option.text, 'votes': option.vote_count}
                 for option in poll.options.all()
@@ -207,7 +198,7 @@ def user_export_data(user):
         {
             'conversation_id': message.conversation_id,
             'body': message.body,
-            'created_at': _iso(message.created_at),
+            'created_at': _iso_timestamp(message.created_at),
             'is_deleted': message.is_deleted,
             'attachments': [
                 {
@@ -229,7 +220,7 @@ def user_export_data(user):
         {
             'conversation_id': message.conversation_id,
             'from_id': message.sender_id,
-            'created_at': _iso(message.created_at),
+            'created_at': _iso_timestamp(message.created_at),
             'body': message.body,
             'attachments': [
                 {
@@ -255,7 +246,7 @@ def user_export_data(user):
             'message_id': reaction.message_id,
             'conversation_id': reaction.message.conversation_id,
             'emoji': reaction.emoji,
-            'created_at': _iso(reaction.created_at),
+            'created_at': _iso_timestamp(reaction.created_at),
         }
         for reaction in MessageReaction.objects.filter(user=user).select_related(
             'message'
@@ -287,8 +278,11 @@ def user_export_data(user):
     yield '  "follow_requests_sent": \n'
     yield '    '
     yield from _chunked_formatted(
-        {'username': request.target.username, 'status': str(request.status)}
-        for request in FollowRequest.objects.filter(requester=user).select_related(
+        {
+            'username': follow_request.target.username,
+            'status': str(follow_request.status),
+        }
+        for follow_request in FollowRequest.objects.filter(requester=user).select_related(
             'target'
         ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
@@ -298,11 +292,11 @@ def user_export_data(user):
     yield '    '
     yield from _chunked_formatted(
         {
-            'username': request.requester.username,
-            'status': str(request.status),
-            'created_at': _iso(request.created_at),
+            'username': follow_request.requester.username,
+            'status': str(follow_request.status),
+            'created_at': _iso_timestamp(follow_request.created_at),
         }
-        for request in FollowRequest.objects.filter(target=user).select_related(
+        for follow_request in FollowRequest.objects.filter(target=user).select_related(
             'requester'
         ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
@@ -326,7 +320,7 @@ def user_export_data(user):
             'role': str(member.role),
             'muted': member.is_muted,
             'archived': member.is_archived,
-            'last_read_at': _iso(member.last_read_at),
+            'last_read_at': _iso_timestamp(member.last_read_at),
             'request_status': str(member.conversation.request_status),
             'request_sender_id': member.conversation.request_sender_id,
         }
@@ -343,7 +337,7 @@ def user_export_data(user):
             'verb': notification.verb,
             'actor': notification.actor.username if notification.actor else None,
             'message': notification.message,
-            'created_at': _iso(notification.created_at),
+            'created_at': _iso_timestamp(notification.created_at),
             'is_read': notification.is_read,
         }
         for notification in Notification.objects.filter(recipient=user)

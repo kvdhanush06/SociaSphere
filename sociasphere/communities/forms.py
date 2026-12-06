@@ -46,8 +46,9 @@ class CommunityEventForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        starts, ends = cleaned.get('starts_at'), cleaned.get('ends_at')
-        if starts and ends and ends < starts:
+        start_time = cleaned.get('starts_at')
+        end_time = cleaned.get('ends_at')
+        if start_time and end_time and end_time < start_time:
             self.add_error('ends_at', 'The end time has to be after the start time.')
         return cleaned
 

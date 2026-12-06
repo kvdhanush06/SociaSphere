@@ -84,4 +84,5 @@ def get_item(mapping, key):
 
 @register.filter
 def add_class(field, css):
-    return field.as_widget(attrs={'class': '%s %s' % (field.field.widget.attrs.get('class', ''), css)})
+    existing_classes = field.field.widget.attrs.get('class', '')
+    return field.as_widget(attrs={'class': '%s %s' % (existing_classes, css)})

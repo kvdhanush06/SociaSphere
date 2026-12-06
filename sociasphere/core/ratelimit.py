@@ -5,13 +5,14 @@ import time
 
 from django.core.cache import cache
 
-_local = threading.local()
+logger = logging.getLogger('sociasphere.ratelimit')
+_local_state = threading.local()
 
 
 def _fallback_counters():
-    if not hasattr(_local, 'counters'):
-        _local.counters = {}
-    return _local.counters
+    if not hasattr(_local_state, 'counters'):
+        _local_state.counters = {}
+    return _local_state.counters
 
 
 def _bump_fallback(cache_key, window_seconds):
@@ -48,7 +49,7 @@ def allow(key, limit, window_seconds):
     except Exception:
         # Redis being down must not take the site with it, but silently allowing
         # everything would turn an outage into an open door, so say so.
-        logging.getLogger('sociasphere.ratelimit').error(
+        logger.error(
             'cache unavailable, using in-process fallback for %s', key
         )
         return _bump_fallback(cache_key, window_seconds) <= limit

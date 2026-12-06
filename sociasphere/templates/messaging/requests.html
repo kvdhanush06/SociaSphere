@@ -17,19 +17,19 @@
     <section aria-labelledby="received-requests-heading">
       <h2 class="h6" id="received-requests-heading">Received</h2>
       <ul class="list-unstyled">
-        {% for item in requests %}
+        {% for receivedRequest in requests %}
           <li class="post-card d-flex align-items-center gap-3">
-            {% avatar_url item.other as avatar %}
+            {% avatar_url receivedRequest.other as avatar %}
             <img src="{{ avatar }}" class="avatar-sm" width="44" height="44" alt="">
             <div class="flex-grow-1">
-              <a class="fw-semibold" href="{% url 'messaging:thread' item.conversation.pk %}">{{ item.other.username }}</a>
+              <a class="fw-semibold" href="{% url 'messaging:thread' receivedRequest.conversation.pk %}">{{ receivedRequest.other.username }}</a>
               <p class="small text-secondary mb-0">Sent a message request</p>
             </div>
-            <form method="POST" action="{% url 'messaging:accept_request' item.conversation.pk %}">
+            <form method="POST" action="{% url 'messaging:accept_request' receivedRequest.conversation.pk %}">
               {% csrf_token %}
               <button type="submit" class="btn btn-sm btn-primary">Accept</button>
             </form>
-            <form method="POST" action="{% url 'messaging:decline_request' item.conversation.pk %}">
+            <form method="POST" action="{% url 'messaging:decline_request' receivedRequest.conversation.pk %}">
               {% csrf_token %}
               <button type="submit" class="btn btn-sm btn-outline-secondary">Decline</button>
             </form>
@@ -44,9 +44,9 @@
       <section class="mt-4" aria-labelledby="sent-requests-heading">
         <h2 class="h6" id="sent-requests-heading">Sent</h2>
         <ul class="list-unstyled">
-          {% for item in sent_requests %}
+          {% for sentRequest in sent_requests %}
             <li class="post-card">
-              <a class="fw-semibold" href="{% url 'messaging:thread' item.conversation.pk %}">{{ item.other.username }}</a>
+              <a class="fw-semibold" href="{% url 'messaging:thread' sentRequest.conversation.pk %}">{{ sentRequest.other.username }}</a>
               <p class="small text-secondary mb-0">Waiting for them to accept your request.</p>
             </li>
           {% endfor %}

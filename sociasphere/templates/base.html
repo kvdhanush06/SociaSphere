@@ -53,25 +53,25 @@
   <script nonce="{{ CSP_NONCE }}">
     // Confirm before anything destructive, so an accidental click is not the end
     // of a post or a group.
-    document.addEventListener('submit', function (event) {
-      var form = event.target;
-      var message = form.getAttribute('data-confirm');
-      if (message && !window.confirm(message)) {
-        event.preventDefault();
+    document.addEventListener('submit', function (submitEvent) {
+      const submittedForm = submitEvent.target;
+      const confirmationMessage = submittedForm.getAttribute('data-confirm');
+      if (confirmationMessage && !window.confirm(confirmationMessage)) {
+        submitEvent.preventDefault();
       }
     });
 
-    document.addEventListener('submit', function (event) {
-      var form = event.target;
-      if (!form.classList.contains('js-share-form')) { return; }
-      var url = form.getAttribute('data-share-url');
-      if (!url || !navigator.clipboard) { return; }
-      navigator.clipboard.writeText(url).then(function () {
-        var button = form.querySelector('button');
-        if (!button) { return; }
-        var label = button.querySelector('.visually-hidden');
-        if (label) { label.textContent = 'Link copied'; }
-        button.classList.add('text-success');
+    document.addEventListener('submit', function (submitEvent) {
+      const submittedForm = submitEvent.target;
+      if (!submittedForm.classList.contains('js-share-form')) { return; }
+      const shareUrl = submittedForm.getAttribute('data-share-url');
+      if (!shareUrl || !navigator.clipboard) { return; }
+      navigator.clipboard.writeText(shareUrl).then(function () {
+        const shareButton = submittedForm.querySelector('button');
+        if (!shareButton) { return; }
+        const accessibleLabel = shareButton.querySelector('.visually-hidden');
+        if (accessibleLabel) { accessibleLabel.textContent = 'Link copied'; }
+        shareButton.classList.add('text-success');
       });
     });
   </script>

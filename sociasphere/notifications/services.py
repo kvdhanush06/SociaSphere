@@ -123,6 +123,14 @@ def _realtime_payload(notification, verb, actor):
     }
 
 
+def _increment_grouped_notification(notification):
+    notification.group_count += 1
+    notification.is_read = False
+    notification.save(update_fields=['group_count', 'is_read'])
+    invalidate_badge(notification.recipient_id)
+    return notification
+
+
 @transaction.atomic
 def notify(
     recipient=None,
@@ -179,10 +187,7 @@ def notify(
             .first()
         )
         if existing is not None:
-            existing.group_count += 1
-            existing.is_read = False
-            existing.save(update_fields=['group_count', 'is_read'])
-            invalidate_badge(recipient_pk)
+            _increment_grouped_notification(existing)
             push_realtime(recipient_pk, _realtime_payload(existing, verb, actor))
             return existing
 
@@ -205,11 +210,7 @@ def notify(
         ).first()
         if existing is None:
             return None
-        existing.group_count += 1
-        existing.is_read = False
-        existing.save(update_fields=['group_count', 'is_read'])
-        invalidate_badge(recipient_pk)
-        return existing
+        return _increment_grouped_notification(existing)
 
     invalidate_badge(notification.recipient_id)
     push_realtime(

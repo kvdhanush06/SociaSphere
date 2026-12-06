@@ -1,5 +1,3 @@
-from collections import Counter
-
 from django.conf import settings
 
 UNREAD_MESSAGE_CACHE_SECONDS = 30
@@ -14,29 +12,29 @@ def _unread_messages(user):
     """
     from messaging.models import ConversationMember, Message
 
-    memberships = {
+    last_read_at_by_conversation = {
         row['conversation_id']: row['last_read_at']
         for row in ConversationMember.objects.filter(
             user=user, is_muted=False
         ).values('conversation_id', 'last_read_at')
     }
-    if not memberships:
+    if not last_read_at_by_conversation:
         return 0
 
-    unread = Counter()
+    unread_count = 0
     rows = (
         Message.objects.filter(
-            conversation_id__in=memberships,
+            conversation_id__in=last_read_at_by_conversation,
             is_deleted=False,
         )
         .exclude(sender=user)
         .values_list('conversation_id', 'created_at')
     )
-    for conversation_id, created_at in rows:
-        last_read = memberships[conversation_id]
-        if last_read is None or created_at > last_read:
-            unread[conversation_id] += 1
-    return sum(unread.values())
+    for conversation_id, message_created_at in rows:
+        last_read_at = last_read_at_by_conversation[conversation_id]
+        if last_read_at is None or message_created_at > last_read_at:
+            unread_count += 1
+    return unread_count
 
 
 def socia_globals(request):

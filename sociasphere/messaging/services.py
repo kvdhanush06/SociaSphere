@@ -183,6 +183,26 @@ def direct_participants_ok(conversation, sender):
     return True
 
 
+def _pending_request_for_recipient(recipient, conversation_id):
+    conversation = (
+        Conversation.objects.select_for_update()
+        .filter(
+            pk=conversation_id,
+            kind=Conversation.Kind.DIRECT,
+            request_status=Conversation.RequestStatus.PENDING,
+        )
+        .first()
+    )
+    if (
+        conversation is None
+        or conversation.request_sender_id == recipient.pk
+        or not is_member(recipient, conversation)
+        or conversation.request_sender_id is None
+    ):
+        return None
+    return conversation
+
+
 @transaction.atomic
 def send_message(conversation, sender, body, reply_to=None, attachments=None):
     body = (body or '').strip()[:2000]
@@ -254,21 +274,8 @@ def send_message(conversation, sender, body, reply_to=None, attachments=None):
 
 @transaction.atomic
 def accept_message_request(recipient, conversation_id):
-    conversation = (
-        Conversation.objects.select_for_update()
-        .filter(
-            pk=conversation_id,
-            kind=Conversation.Kind.DIRECT,
-            request_status=Conversation.RequestStatus.PENDING,
-        )
-        .first()
-    )
-    if (
-        conversation is None
-        or conversation.request_sender_id == recipient.pk
-        or not is_member(recipient, conversation)
-        or conversation.request_sender_id is None
-    ):
+    conversation = _pending_request_for_recipient(recipient, conversation_id)
+    if conversation is None:
         return False
 
     from graphs.models import Block
@@ -283,21 +290,8 @@ def accept_message_request(recipient, conversation_id):
 
 @transaction.atomic
 def decline_message_request(recipient, conversation_id):
-    conversation = (
-        Conversation.objects.select_for_update()
-        .filter(
-            pk=conversation_id,
-            kind=Conversation.Kind.DIRECT,
-            request_status=Conversation.RequestStatus.PENDING,
-        )
-        .first()
-    )
-    if (
-        conversation is None
-        or conversation.request_sender_id == recipient.pk
-        or not is_member(recipient, conversation)
-        or conversation.request_sender_id is None
-    ):
+    conversation = _pending_request_for_recipient(recipient, conversation_id)
+    if conversation is None:
         return False
 
     conversation.request_status = Conversation.RequestStatus.DECLINED

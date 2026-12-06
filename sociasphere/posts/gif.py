@@ -48,12 +48,14 @@ def gif_search(request):
         with urllib.request.urlopen(
             '%s?%s' % (TENOR_ENDPOINT, params), timeout=5
         ) as response:
-            data = json.loads(response.read(MAX_RESPONSE_BYTES).decode('utf-8'))
+            tenor_response = json.loads(
+                response.read(MAX_RESPONSE_BYTES).decode('utf-8')
+            )
     except Exception:
         return JsonResponse({'results': []})
 
     results = []
-    for item in data.get('results', []):
+    for item in tenor_response.get('results', []):
         for name, variant in item.get('media_formats', {}).items():
             if name not in ('gif', 'mediumgif'):
                 continue

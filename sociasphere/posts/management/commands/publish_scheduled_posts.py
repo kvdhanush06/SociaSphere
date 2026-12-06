@@ -12,5 +12,9 @@ class Command(BaseCommand):
     help = 'Publish scheduled posts that are due.'
 
     def handle(self, *args, **options):
-        count = publish_due_posts()
-        self.stdout.write(self.style.SUCCESS(f'Published {count} scheduled post(s).'))
+        published_count = publish_due_posts()
+        self.stdout.write(
+            self.style.SUCCESS(
+                f'Published {published_count} scheduled post(s).'
+            )
+        )

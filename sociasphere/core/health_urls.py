@@ -32,15 +32,15 @@ def _cache_ok():
 @never_cache
 def healthz(request):
     """Liveness plus readiness. Anything not ok comes back as 503."""
-    database = _database_ok()
-    cache = _cache_ok()
-    healthy = database
+    database_available = _database_ok()
+    cache_available = _cache_ok()
+    healthy = database_available
 
     return JsonResponse(
         {
             'status': 'ok' if healthy else 'degraded',
-            'database': 'ok' if database else 'error',
-            'cache': 'ok' if cache else 'unavailable',
+            'database': 'ok' if database_available else 'error',
+            'cache': 'ok' if cache_available else 'unavailable',
             'uptime_seconds': int(time.time() - started_at),
         },
         status=200 if healthy else 503,

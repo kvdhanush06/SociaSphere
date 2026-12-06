@@ -137,13 +137,7 @@ def panel(request):
 
     enriched = []
     for report in reports:
-        target = None
-        try:
-            target = report.target_content_type.get_object_for_this_type(
-                pk=report.target_object_id
-            )
-        except Exception:
-            target = None
+        target = _resolve_target(report)
         enriched.append(
             {
                 'report': report,
@@ -180,6 +174,13 @@ def _resolve_target(report):
         )
     except Exception:
         return None
+
+
+def _bounded_suspension_days(value):
+    try:
+        return max(1, min(int(value), services.MAX_SUSPENSION_DAYS))
+    except (TypeError, ValueError):
+        return 7
 
 
 def _guard_self(moderator, target):
@@ -244,11 +245,7 @@ def direct_suspend(request, pk):
     target = get_object_or_404(get_user_model(), id=pk)
     _guard_self(request.user, target)
 
-    raw_days = request.POST.get('days', '7')
-    try:
-        days = max(1, min(int(raw_days), services.MAX_SUSPENSION_DAYS))
-    except (TypeError, ValueError):
-        days = 7
+    days = _bounded_suspension_days(request.POST.get('days', '7'))
 
     services.suspend_user(
         request.user, target, days=days, reason=request.POST.get('reason', '')
@@ -278,10 +275,7 @@ def act_suspend_days(request, pk):
 
     _guard_self(request.user, target)
 
-    try:
-        days = max(1, min(int(request.POST.get('days', 7)), services.MAX_SUSPENSION_DAYS))
-    except (TypeError, ValueError):
-        days = 7
+    days = _bounded_suspension_days(request.POST.get('days', 7))
 
     services.suspend_user(
         request.user, target, days=days, reason=request.POST.get('reason', '')

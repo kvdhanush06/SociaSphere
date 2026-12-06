@@ -32,18 +32,18 @@ def sniff_image_format(uploaded_file):
     """
     try:
         with Image.open(uploaded_file) as image:
-            fmt = (image.format or '').upper()
+            image_format = (image.format or '').upper()
             width, height = image.size
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ValueError('Upload a valid image file.') from exc
     finally:
         _reset(uploaded_file)
 
-    if fmt not in ALLOWED_IMAGE_FORMATS:
+    if image_format not in ALLOWED_IMAGE_FORMATS:
         raise ValueError('Images must be JPEG, PNG, GIF or WebP.')
     if width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION:
         raise ValueError('Images must be no larger than 4096 by 4096 pixels.')
-    return fmt
+    return image_format
 
 
 def validate_image_upload(uploaded_file):
@@ -61,7 +61,7 @@ def validate_image_upload(uploaded_file):
     if uploaded_file.size > limit:
         raise ValueError('Images must be %d MB or smaller.' % (limit // 1024 // 1024))
 
-    fmt = sniff_image_format(uploaded_file)
+    image_format = sniff_image_format(uploaded_file)
     _reset(uploaded_file)
 
     try:
@@ -69,10 +69,10 @@ def validate_image_upload(uploaded_file):
             image.load()
             cleaned = image.convert('RGBA' if image.mode in ('RGBA', 'LA', 'P') else 'RGB')
         buffer = BytesIO()
-        if fmt == 'JPEG':
+        if image_format == 'JPEG':
             cleaned.save(buffer, format='JPEG', quality=90, optimize=True)
         else:
-            cleaned.save(buffer, format=fmt)
+            cleaned.save(buffer, format=image_format)
         buffer.seek(0)
         payload = buffer.getvalue()
     except (UnidentifiedImageError, OSError, ValueError) as exc:

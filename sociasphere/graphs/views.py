@@ -43,10 +43,10 @@ def _flash(request, key, username):
 @rate_limit(60, 300, 'graphs:follow')
 def follow_view(request, pk):
     target = _target(pk)
-    result = services.follow(request.user, target)
-    _flash(request, result, target.username)
+    action_result = services.follow(request.user, target)
+    _flash(request, action_result, target.username)
 
-    if result == 'requested':
+    if action_result == 'requested':
         from notifications.services import notify
 
         notify(
@@ -56,7 +56,7 @@ def follow_view(request, pk):
             target=request.user,
             url=('accounts:profile', {'username': request.user.username}),
         )
-    elif result == 'following':
+    elif action_result == 'following':
         from notifications.services import notify
 
         notify(
@@ -166,9 +166,9 @@ def accept_request_view(request, pk):
     if services.accept_follow_request(request.user, pk):
         from notifications.services import notify
 
-        req = FollowRequest.objects.select_related('requester').get(id=pk)
+        follow_request = FollowRequest.objects.select_related('requester').get(id=pk)
         notify(
-            recipient=req.requester,
+            recipient=follow_request.requester,
             actor=request.user,
             verb='follow_accept',
             target=request.user,

@@ -364,9 +364,9 @@ def send(request, pk):
 @rate_limit(10, 3600, 'messaging:create_group')
 def create_group_view(request):
     title = (request.POST.get('title') or '').strip()[:100]
-    raw = (request.POST.get('members') or '').replace(',', ' ').split()
+    member_input = (request.POST.get('members') or '').replace(',', ' ').split()
     usernames = [
-        name.strip().lstrip('@') for name in raw
+        username.strip().lstrip('@') for username in member_input
     ][: Conversation.MAX_GROUP_SIZE]
 
     if not title:
@@ -407,7 +407,6 @@ def group_add_member(request, pk):
     )
     if not can_administer(request.user, conversation):
         raise PermissionDenied
-
 
     username = (request.POST.get('username') or '').strip().lstrip('@')
     recipient = User.objects.filter(username__iexact=username).select_related(

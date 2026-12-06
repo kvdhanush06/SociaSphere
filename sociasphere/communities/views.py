@@ -40,6 +40,10 @@ def _community_or_404(slug):
     return get_object_or_404(Community, slug=slug)
 
 
+def _require_moderator(user, community):
+    if not services.is_moderator(user, community):
+        raise PermissionDenied
+
 
 def directory(request):
     query = (request.GET.get('q') or '').strip()[:60]
@@ -159,8 +163,7 @@ def create_community(request):
 @rate_limit(30, 300, 'communities:edit')
 def edit_community(request, slug):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
 
     form = CommunityForm(
         request.POST or None, request.FILES or None, instance=community
@@ -321,8 +324,7 @@ def remove_member(request, slug, pk):
 @rate_limit(60, 300, 'communities:moderate')
 def remove_post(request, slug, pk):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
 
     post = get_object_or_404(Post, pk=pk, community=community)
     post.state = Post.State.REMOVED
@@ -345,8 +347,7 @@ def remove_post(request, slug, pk):
 @rate_limit(30, 3600, 'communities:rules')
 def add_rule(request, slug):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
 
     form = CommunityRuleForm(request.POST)
     if form.is_valid():
@@ -365,8 +366,7 @@ def add_rule(request, slug):
 @rate_limit(60, 3600, 'communities:rules')
 def delete_rule(request, slug, pk):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
     CommunityRule.objects.filter(pk=pk, community=community).delete()
     messages.success(request, 'Rule removed.')
     return redirect('communities:detail', slug=slug)
@@ -377,8 +377,7 @@ def delete_rule(request, slug, pk):
 @rate_limit(30, 3600, 'communities:events')
 def add_event(request, slug):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
 
     form = CommunityEventForm(request.POST)
     if form.is_valid():
@@ -397,8 +396,7 @@ def add_event(request, slug):
 @rate_limit(30, 3600, 'communities:events')
 def delete_event(request, slug, pk):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
     CommunityEvent.objects.filter(pk=pk, community=community).delete()
     messages.success(request, 'Event deleted.')
     return redirect('communities:detail', slug=slug)
@@ -409,8 +407,7 @@ def delete_event(request, slug, pk):
 @rate_limit(30, 3600, 'communities:resources')
 def add_resource(request, slug):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
 
     form = CommunityResourceForm(request.POST)
     if form.is_valid():
@@ -429,8 +426,7 @@ def add_resource(request, slug):
 @rate_limit(30, 3600, 'communities:resources')
 def delete_resource(request, slug, pk):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
     CommunityResource.objects.filter(pk=pk, community=community).delete()
     messages.success(request, 'Resource removed.')
     return redirect('communities:detail', slug=slug)
@@ -439,8 +435,7 @@ def delete_resource(request, slug, pk):
 @login_required
 def edit_event(request, slug, pk):
     community = _community_or_404(slug)
-    if not services.is_moderator(request.user, community):
-        raise PermissionDenied
+    _require_moderator(request.user, community)
 
     event = get_object_or_404(CommunityEvent, pk=pk, community=community)
     form = CommunityEventForm(request.POST or None, instance=event)

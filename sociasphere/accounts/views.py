@@ -210,20 +210,17 @@ def _follow_list(request, username, edge_filter, title, user_field):
     from graphs.models import Follow
 
     # Someone who blocked either party has no business seeing the list.
+    follow_edges = Follow.objects.filter(**edge_filter(profile.user))
     if request.user.is_authenticated and request.user.id != profile.user_id:
         hidden = _blocked_ids(request.user.id)
-        edges = (
-            Follow.objects.filter(**edge_filter(profile.user))
-            .exclude(**{f'{user_field}__id__in': hidden})
-            .select_related(f'{user_field}', f'{user_field}__profile')
-            .order_by('-created_at')
+        follow_edges = follow_edges.exclude(
+            **{f'{user_field}__id__in': hidden}
         )
-    else:
-        edges = (
-            Follow.objects.filter(**edge_filter(profile.user))
-            .select_related(f'{user_field}', f'{user_field}__profile')
-            .order_by('-created_at')
-        )
+    follow_edges = (
+        follow_edges.select_related(f'{user_field}', f'{user_field}__profile')
+        .order_by('-created_at')
+    )
+    people = [getattr(edge, user_field) for edge in follow_edges]
 
     return render(
         request,
@@ -231,8 +228,7 @@ def _follow_list(request, username, edge_filter, title, user_field):
         {
             'profile': profile,
             'list_title': title,
-            'edges': edges,
-            'user_field': user_field,
+            'people': people,
         },
     )
 

@@ -10,14 +10,19 @@ from .models import Hashtag, PollOption, PollVote, Post, PostHashtag
 
 def sync_hashtags(post):
     """Reconcile the PostHashtag rows with the hashtags actually in the body."""
-    tags = set(parse_hashtags(post.body))
-    current = set(post.post_hashtags.values_list('hashtag__name', flat=True))
+    desired_tags = set(parse_hashtags(post.body))
+    existing_tags = set(
+        post.post_hashtags.values_list('hashtag__name', flat=True)
+    )
 
-    for name in tags - current:
-        hashtag, _ = Hashtag.objects.get_or_create(name=name)
+    for tag_name in desired_tags - existing_tags:
+        hashtag, _ = Hashtag.objects.get_or_create(name=tag_name)
         PostHashtag.objects.get_or_create(post=post, hashtag=hashtag)
-    if current - tags:
-        PostHashtag.objects.filter(post=post, hashtag__name__in=current - tags).delete()
+    removed_tags = existing_tags - desired_tags
+    if removed_tags:
+        PostHashtag.objects.filter(
+            post=post, hashtag__name__in=removed_tags
+        ).delete()
 
 
 def refresh_post_count(user):
@@ -64,10 +69,10 @@ def _mentionable_profiles(usernames):
 
     from accounts.models import Profile
 
-    query = Q()
+    profiles_query = Q()
     for name in usernames:
-        query |= Q(user__username__iexact=name)
-    return Profile.objects.filter(query).select_related('user')
+        profiles_query |= Q(user__username__iexact=name)
+    return Profile.objects.filter(profiles_query).select_related('user')
 
 
 def target_url(target):

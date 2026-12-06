@@ -237,8 +237,6 @@ def recommended_users(user, limit=6):
 
 
 def get_interest_vector(user):
-    from accounts.models import Profile
-
     profile = getattr(user, 'profile', None)
     declared = set(profile.skill_list) if profile else set()
     tracked = set(cache.get('interests:%s' % user.id) or [])

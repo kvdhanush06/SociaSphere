@@ -60,10 +60,10 @@
     {% endif %}
 
     <ul class="list-unstyled">
-      {% for item in conversations %}
+      {% for conversationEntry in conversations %}
         <li class="post-card d-flex align-items-center gap-2">
-          {% if item.other %}
-            {% avatar_url item.other as avatar %}
+          {% if conversationEntry.other %}
+            {% avatar_url conversationEntry.other as avatar %}
             <img src="{{ avatar }}" class="avatar-sm" width="44" height="44" alt="">
           {% else %}
             <span class="avatar-sm d-inline-flex align-items-center justify-content-center bg-secondary text-white"
@@ -71,25 +71,25 @@
           {% endif %}
 
           <div class="flex-grow-1">
-            <a class="fw-semibold" href="{% url 'messaging:thread' item.conversation.pk %}">
-              {% if item.other %}{{ item.other.username }}{% else %}{{ item.conversation.title }}{% endif %}
+            <a class="fw-semibold" href="{% url 'messaging:thread' conversationEntry.conversation.pk %}">
+              {% if conversationEntry.other %}{{ conversationEntry.other.username }}{% else %}{{ conversationEntry.conversation.title }}{% endif %}
             </a>
             <p class="small text-secondary mb-0">
-              {{ item.last_message|default:"No messages yet"|truncatechars:70 }}
+              {{ conversationEntry.last_message|default:"No messages yet"|truncatechars:70 }}
             </p>
           </div>
 
           <div class="text-end">
-            {% if item.unread %}
-              <span class="badge text-bg-primary">{{ item.unread }}</span>
+            {% if conversationEntry.unread %}
+              <span class="badge text-bg-primary">{{ conversationEntry.unread }}</span>
             {% endif %}
-            {% if item.muted %}
+            {% if conversationEntry.muted %}
               <i class="fa-solid fa-bell-slash text-secondary" aria-hidden="true"></i>
               <span class="visually-hidden">Muted</span>
             {% endif %}
           </div>
 
-          <form method="POST" action="{% url 'messaging:set_flag' item.conversation.pk 'is_archived' %}">
+          <form method="POST" action="{% url 'messaging:set_flag' conversationEntry.conversation.pk 'is_archived' %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-sm btn-link" title="Archive">
               <i class="fa-solid fa-box-archive" aria-hidden="true"></i>

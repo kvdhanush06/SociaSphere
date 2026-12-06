@@ -16,14 +16,12 @@ log = logging.getLogger('sociasphere.skills')
 
 SKILLS_CLOUD_BACKEND = getattr(settings, 'SKILLS_CLOUD_BACKEND', '')
 
-# In-memory store for the local backend (dev only)
 _local_skills_store = {}
 
 
 def _backend():
     """Return the configured backend module, or the local backend."""
     if not SKILLS_CLOUD_BACKEND:
-        # Use local in-memory backend for development
         return _local_backend
     try:
         return __import__(SKILLS_CLOUD_BACKEND, fromlist=[''])
@@ -56,21 +54,20 @@ def sync_skills_to_cloud_service(profile):
     """
     backend_module = _backend()
 
-    # Use local backend functions if no external backend
     if SKILLS_CLOUD_BACKEND == '' or backend_module is _local_backend:
-        push_func = _local_push_skills
-        pull_func = _local_pull_skills
+        push_skills = _local_push_skills
+        pull_skills = _local_pull_skills
     else:
-        push_func = getattr(backend_module, 'push_skills', None)
-        pull_func = getattr(backend_module, 'pull_skills', None)
-        if push_func is None or pull_func is None:
+        push_skills = getattr(backend_module, 'push_skills', None)
+        pull_skills = getattr(backend_module, 'pull_skills', None)
+        if push_skills is None or pull_skills is None:
             log.warning('Backend %s missing required functions', SKILLS_CLOUD_BACKEND)
             return True
 
     skills = profile.skill_list
     payload = json.dumps({'skills': skills, 'username': profile.user.username})
     try:
-        push_func(profile.user.id, payload)
+        push_skills(profile.user.id, payload)
         profile.skills_synced_at = timezone.now()
         profile.skills_sync_status = 'synced'
         profile.save(update_fields=['skills_synced_at', 'skills_sync_status'])
@@ -89,21 +86,20 @@ def pull_skills_from_cloud_service(profile):
     """
     backend_module = _backend()
 
-    # Use local backend functions if no external backend
     if SKILLS_CLOUD_BACKEND == '' or backend_module is _local_backend:
-        pull_func = _local_pull_skills
+        pull_skills = _local_pull_skills
     else:
-        pull_func = getattr(backend_module, 'pull_skills', None)
-        if pull_func is None:
+        pull_skills = getattr(backend_module, 'pull_skills', None)
+        if pull_skills is None:
             log.warning('Backend %s missing required functions', SKILLS_CLOUD_BACKEND)
             return profile.skill_list
 
     try:
-        payload = pull_func(profile.user.id)
+        payload = pull_skills(profile.user.id)
         if payload is None:
             return profile.skill_list
-        data = json.loads(payload)
-        skills = data.get('skills', [])
+        stored_data = json.loads(payload)
+        skills = stored_data.get('skills', [])
         if not isinstance(skills, list):
             return profile.skill_list
         profile.skills = ', '.join(skills)

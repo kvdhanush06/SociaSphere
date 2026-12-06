@@ -219,90 +219,90 @@
 {% if realtime_enabled %}
 <script nonce="{{ CSP_NONCE }}">
   document.addEventListener('DOMContentLoaded', function () {
-    var chat = document.getElementById('chat-box');
-    var body = document.getElementById('message-body');
-    var typing = document.getElementById('typing-indicator');
-    if (chat) { chat.scrollTop = chat.scrollHeight; }
+    const chatContainer = document.getElementById('chat-box');
+    const messageInput = document.getElementById('message-body');
+    const typingIndicator = document.getElementById('typing-indicator');
+    if (chatContainer) { chatContainer.scrollTop = chatContainer.scrollHeight; }
 
-    var seen = new Set();
-    document.querySelectorAll('[data-message-id]').forEach(function (node) {
-      seen.add(node.dataset.messageId);
+    const knownMessageIds = new Set();
+    document.querySelectorAll('[data-message-id]').forEach(function (messageElement) {
+      knownMessageIds.add(messageElement.dataset.messageId);
     });
 
-    var socket = SociaWS.connectChat({{ conversation.pk }}, function (event) {
-      if (!event) { return; }
+    const chatSocket = SociaWS.connectChat({{ conversation.pk }}, function (realtimeEvent) {
+      if (!realtimeEvent) { return; }
 
-      if (event.kind === 'typing' && typing) {
-        typing.textContent = event.user + ' is typing...';
-        window.clearTimeout(typing._timer);
-        typing._timer = window.setTimeout(function () { typing.textContent = ''; }, 3000);
+      if (realtimeEvent.kind === 'typing' && typingIndicator) {
+        typingIndicator.textContent = realtimeEvent.user + ' is typing...';
+        window.clearTimeout(typingIndicator._timer);
+        typingIndicator._timer = window.setTimeout(function () { typingIndicator.textContent = ''; }, 3000);
         return;
       }
 
-      if (event.kind === 'message.new') {
-        appendMessage(event.message);
+      if (realtimeEvent.kind === 'message.new') {
+        appendIncomingMessage(realtimeEvent.message);
         return;
       }
 
-      if (event.kind === 'message.deleted') {
-        var node = document.querySelector('[data-message-id="' + event.message_id + '"]');
-        if (node) { node.querySelector('.chat-msg').innerHTML = ''; }
+      if (realtimeEvent.kind === 'message.deleted') {
+        const deletedMessageElement = document.querySelector('[data-message-id="' + realtimeEvent.message_id + '"]');
+        if (deletedMessageElement) { deletedMessageElement.querySelector('.chat-msg').innerHTML = ''; }
       }
     });
 
-    var typingTimer = null;
-    if (body) {
-      body.addEventListener('input', function () {
-        if (typingTimer) { return; }
-        typingTimer = window.setTimeout(function () {
-          socket.send({ type: 'typing' });
-          typingTimer = null;
+    let typingDebounceTimerId = null;
+    if (messageInput) {
+      messageInput.addEventListener('input', function () {
+        if (typingDebounceTimerId) { return; }
+        typingDebounceTimerId = window.setTimeout(function () {
+          chatSocket.send({ type: 'typing' });
+          typingDebounceTimerId = null;
         }, 1200);
       });
     }
 
-    function appendMessage(message) {
+    function appendIncomingMessage(messageData) {
       // A reconnect replays anything the socket missed, so the same message can
       // arrive twice. The id is what tells them apart.
-      if (!message || seen.has(String(message.id))) { return; }
-      seen.add(String(message.id));
+      if (!messageData || knownMessageIds.has(String(messageData.id))) { return; }
+      knownMessageIds.add(String(messageData.id));
 
-      var fragment = document.createDocumentFragment();
-      var wrapper = document.createElement('div');
-      wrapper.className = 'chat-msg' + (message.sender_id === {{ user.id }} ? ' mine' : ' theirs');
-      wrapper.dataset.messageId = message.id;
+      const messageFragment = document.createDocumentFragment();
+      const messageElement = document.createElement('div');
+      messageElement.className = 'chat-msg' + (messageData.sender_id === {{ user.id }} ? ' mine' : ' theirs');
+      messageElement.dataset.messageId = messageData.id;
 
-      var meta = document.createElement('p');
-      meta.className = 'small text-secondary mb-1';
-      meta.textContent = message.sender;
-      wrapper.appendChild(meta);
+      const messageAuthor = document.createElement('p');
+      messageAuthor.className = 'small text-secondary mb-1';
+      messageAuthor.textContent = messageData.sender;
+      messageElement.appendChild(messageAuthor);
 
-      var text = document.createElement('p');
-      text.className = 'mb-1';
+      const messageBody = document.createElement('p');
+      messageBody.className = 'mb-1';
       // textContent, never innerHTML: the body is somebody else's input.
-      text.textContent = message.body || '';
-      wrapper.appendChild(text);
+      messageBody.textContent = messageData.body || '';
+      messageElement.appendChild(messageBody);
 
-      (message.attachments || []).forEach(function (attachment) {
-        if (attachment.kind === 'image') {
-          var image = document.createElement('img');
-          image.src = attachment.url;
-          image.alt = attachment.name || '';
-          image.className = 'img-fluid rounded mt-1';
-          wrapper.appendChild(image);
+      (messageData.attachments || []).forEach(function (attachmentData) {
+        if (attachmentData.kind === 'image') {
+          const imageElement = document.createElement('img');
+          imageElement.src = attachmentData.url;
+          imageElement.alt = attachmentData.name || '';
+          imageElement.className = 'img-fluid rounded mt-1';
+          messageElement.appendChild(imageElement);
         } else {
-          var link = document.createElement('a');
-          link.href = attachment.url;
-          link.className = 'd-block small';
-          link.setAttribute('download', '');
-          link.textContent = attachment.name || 'attachment';
-          wrapper.appendChild(link);
+          const attachmentLink = document.createElement('a');
+          attachmentLink.href = attachmentData.url;
+          attachmentLink.className = 'd-block small';
+          attachmentLink.setAttribute('download', '');
+          attachmentLink.textContent = attachmentData.name || 'attachment';
+          messageElement.appendChild(attachmentLink);
         }
       });
 
-      fragment.appendChild(wrapper);
-      chat.appendChild(fragment);
-      chat.scrollTop = chat.scrollHeight;
+      messageFragment.appendChild(messageElement);
+      chatContainer.appendChild(messageFragment);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
     }
   });
 </script>

@@ -14,16 +14,11 @@
     </h1>
 
     <ul class="list-unstyled">
-      {% for edge in edges %}
+      {% for person in people %}
         <li class="d-flex align-items-center gap-2 border-bottom py-2">
-          {% if user_field == 'follower' %}
-            {% avatar_url edge.follower as avatar %}{% with person=edge.follower %}
-          {% else %}
-            {% avatar_url edge.following as avatar %}{% with person=edge.following %}
-          {% endif %}
+          {% avatar_url person as avatar %}
           <img src="{{ avatar }}" class="avatar-sm" width="40" height="40" alt="">
           <a href="{% url 'accounts:profile' person.username %}">{{ person.username }}</a>
-          {% endwith %}
         </li>
       {% empty %}
         <li class="empty-state">Nobody here yet.</li>

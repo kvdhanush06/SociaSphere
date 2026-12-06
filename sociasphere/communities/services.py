@@ -94,15 +94,21 @@ def join(user, community):
     return 'joined'
 
 
-@transaction.atomic
-def approve_join_request(actor, community, user):
+def _delete_join_request(actor, community, user):
     if not is_moderator(actor, community):
         return 'forbidden'
+
     deleted, _ = CommunityJoinRequest.objects.filter(
         community=community, user=user
     ).delete()
-    if not deleted:
-        return 'missing'
+    return 'missing' if not deleted else None
+
+
+@transaction.atomic
+def approve_join_request(actor, community, user):
+    result = _delete_join_request(actor, community, user)
+    if result:
+        return result
 
     CommunityMember.objects.get_or_create(
         community=community, user=user, defaults={'role': CommunityMember.Role.MEMBER}
@@ -123,12 +129,8 @@ def approve_join_request(actor, community, user):
 
 @transaction.atomic
 def decline_join_request(actor, community, user):
-    if not is_moderator(actor, community):
-        return 'forbidden'
-    deleted, _ = CommunityJoinRequest.objects.filter(
-        community=community, user=user
-    ).delete()
-    return 'declined' if deleted else 'missing'
+    result = _delete_join_request(actor, community, user)
+    return result or 'declined'
 
 
 @transaction.atomic

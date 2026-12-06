@@ -403,10 +403,10 @@ def repost(request, pk):
 
 def post_show(request, pk):
     post = get_object_or_404(Post.objects.select_related('user', 'user__profile'), id=pk)
-    allowed = can_view_post(post, request.user)
-    if allowed == 'anon':
+    access_result = can_view_post(post, request.user)
+    if access_result == 'anon':
         return redirect('%s?next=%s' % (reverse('accounts:login'), request.path))
-    if not allowed:
+    if not access_result:
         raise PermissionDenied
 
     sort = request.GET.get('sort', 'top')

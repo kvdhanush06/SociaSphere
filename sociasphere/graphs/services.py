@@ -79,7 +79,7 @@ def unfollow(actor, target_user):
 
 @transaction.atomic
 def accept_follow_request(request_user, request_id):
-    req = (
+    follow_request = (
         FollowRequest.objects.select_related('requester', 'target')
         .filter(
             id=request_id,
@@ -88,29 +88,33 @@ def accept_follow_request(request_user, request_id):
         )
         .first()
     )
-    if not req or Block.blocks(req.requester_id, req.target_id):
+    if not follow_request or Block.blocks(
+        follow_request.requester_id, follow_request.target_id
+    ):
         return False
-    req.status = FollowRequest.Status.ACCEPTED
-    req.handled_at = timezone.now()
-    req.save(update_fields=['status', 'handled_at'])
-    Follow.objects.get_or_create(follower=req.requester, following=req.target)
-    recount(req.requester)
-    recount(req.target)
+    follow_request.status = FollowRequest.Status.ACCEPTED
+    follow_request.handled_at = timezone.now()
+    follow_request.save(update_fields=['status', 'handled_at'])
+    Follow.objects.get_or_create(
+        follower=follow_request.requester, following=follow_request.target
+    )
+    recount(follow_request.requester)
+    recount(follow_request.target)
     return True
 
 
 @transaction.atomic
 def decline_follow_request(request_user, request_id):
-    req = FollowRequest.objects.filter(
+    follow_request = FollowRequest.objects.filter(
         id=request_id,
         target=request_user,
         status=FollowRequest.Status.PENDING,
     ).first()
-    if not req:
+    if not follow_request:
         return False
-    req.status = FollowRequest.Status.DECLINED
-    req.handled_at = timezone.now()
-    req.save(update_fields=['status', 'handled_at'])
+    follow_request.status = FollowRequest.Status.DECLINED
+    follow_request.handled_at = timezone.now()
+    follow_request.save(update_fields=['status', 'handled_at'])
     return True
 
 

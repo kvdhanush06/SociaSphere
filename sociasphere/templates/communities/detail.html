@@ -260,11 +260,11 @@
       {% if mod_log %}
         <h2 class="h6 mt-4">Moderation log</h2>
         <ul class="list-unstyled small">
-          {% for entry in mod_log %}
+          {% for moderationEntry in mod_log %}
             <li class="border-bottom py-1">
-              {{ entry.get_kind_display }}
-              {% if entry.target_user %} by {{ entry.moderator.username }} against @{{ entry.target_user.username }}{% endif %}
-              <span class="text-secondary">{{ entry.created_at|date:'j M Y' }}</span>
+              {{ moderationEntry.get_kind_display }}
+              {% if moderationEntry.target_user %} by {{ moderationEntry.moderator.username }} against @{{ moderationEntry.target_user.username }}{% endif %}
+              <span class="text-secondary">{{ moderationEntry.created_at|date:'j M Y' }}</span>
             </li>
           {% endfor %}
         </ul>

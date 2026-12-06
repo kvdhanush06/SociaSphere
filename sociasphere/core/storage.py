@@ -26,9 +26,9 @@ def make_variants(field_file, variant):
     if not width:
         return None
 
-    name = variant_name(field_file.name, variant)
-    if default_storage.exists(name):
-        return name
+    variant_path = variant_name(field_file.name, variant)
+    if default_storage.exists(variant_path):
+        return variant_path
 
     try:
         with Image.open(field_file) as image:
@@ -36,17 +36,19 @@ def make_variants(field_file, variant):
             if image.mode not in ('RGB', 'RGBA'):
                 image = image.convert('RGBA' if 'transparency' in image.info else 'RGB')
             if image.width <= width:
-                with default_storage.open(name, 'wb') as output:
+                with default_storage.open(variant_path, 'wb') as output:
                     image.save(output, format=image.format or 'JPEG')
-                return name
-            ratio = width / float(image.width)
-            resized = image.resize(
-                (width, max(1, int(image.height * ratio))),
+                return variant_path
+            resize_ratio = width / float(image.width)
+            resized_image = image.resize(
+                (width, max(1, int(image.height * resize_ratio))),
                 Image.LANCZOS,
             )
-            fmt = image.format if image.format in ('PNG', 'GIF', 'WEBP') else 'JPEG'
-            with default_storage.open(name, 'wb') as output:
-                resized.save(output, format=fmt)
+            image_format = (
+                image.format if image.format in ('PNG', 'GIF', 'WEBP') else 'JPEG'
+            )
+            with default_storage.open(variant_path, 'wb') as output:
+                resized_image.save(output, format=image_format)
     except (UnidentifiedImageError, OSError, ValueError):
         return None
     finally:
@@ -56,7 +58,7 @@ def make_variants(field_file, variant):
             field_file.close()
         except (AttributeError, OSError, ValueError):
             pass
-    return name
+    return variant_path
 
 
 def delete_variants(name):

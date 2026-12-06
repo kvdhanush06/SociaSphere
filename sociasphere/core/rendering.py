@@ -47,20 +47,22 @@ def _linkify_outside_tags(escaped_text):
 
     def linkify_segment(segment):
         def repl(match):
-            matched = match.group(1)
-            raw = unescape(matched)
-            trimmed = raw.rstrip(TRAILING_PUNCTUATION + "']}")
-            trailing = matched[len(matched) - len(unescape(trimmed)):]
-            if not _is_safe_url(trimmed):
-                return matched
+            matched_url = match.group(1)
+            decoded_url = unescape(matched_url)
+            safe_url = decoded_url.rstrip(TRAILING_PUNCTUATION + "']}")
+            trailing_text = matched_url[
+                len(matched_url) - len(unescape(safe_url)):
+            ]
+            if not _is_safe_url(safe_url):
+                return matched_url
             display = (
-                trimmed
-                if len(trimmed) <= MAX_URL_DISPLAY
-                else trimmed[: MAX_URL_DISPLAY - 1] + '…'
+                safe_url
+                if len(safe_url) <= MAX_URL_DISPLAY
+                else safe_url[: MAX_URL_DISPLAY - 1] + '…'
             )
             return (
                 '<a href="%s" target="_blank" rel="noopener noreferrer nofollow">%s</a>%s'
-                % (escape(trimmed), escape(display), escape(trailing))
+                % (escape(safe_url), escape(display), escape(trailing_text))
             )
 
         return URL_RE.sub(repl, segment)
@@ -114,13 +116,17 @@ def render_body(text, mention_url='/users/{username}/', tag_url='/tag/{tag}/'):
     rendered = BLOCKQUOTE_RE.sub(r'<blockquote>\1</blockquote>', rendered)
     rendered = _linkify_outside_tags(rendered)
 
-    pattern = re.compile(re.escape(marker) + r'(\d+)\x00')
-    out = []
-    position = 0
-    for match in pattern.finditer(rendered):
-        out.append(rendered[position : match.start()].replace('\n', '<br>'))
-        index = int(match.group(1))
-        out.append(fences[index] if 0 <= index < len(fences) else '')
-        position = match.end()
-    out.append(rendered[position:].replace('\n', '<br>'))
-    return mark_safe(''.join(out))
+    fence_marker_pattern = re.compile(re.escape(marker) + r'(\d+)\x00')
+    rendered_parts = []
+    text_position = 0
+    for match in fence_marker_pattern.finditer(rendered):
+        rendered_parts.append(
+            rendered[text_position : match.start()].replace('\n', '<br>')
+        )
+        fence_index = int(match.group(1))
+        rendered_parts.append(
+            fences[fence_index] if 0 <= fence_index < len(fences) else ''
+        )
+        text_position = match.end()
+    rendered_parts.append(rendered[text_position:].replace('\n', '<br>'))
+    return mark_safe(''.join(rendered_parts))

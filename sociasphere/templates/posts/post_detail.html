@@ -65,26 +65,26 @@
 {% block scripts %}
 <script nonce="{{ CSP_NONCE }}">
   document.addEventListener('DOMContentLoaded', function () {
-    var parentField = document.getElementById('comment-parent');
-    var hint = document.getElementById('reply-hint');
-    var authorLabel = document.getElementById('reply-author');
+    const parentCommentField = document.getElementById('comment-parent');
+    const replyHint = document.getElementById('reply-hint');
+    const replyAuthorLabel = document.getElementById('reply-author');
 
-    document.querySelectorAll('.js-reply-to').forEach(function (button) {
-      button.addEventListener('click', function () {
-        if (!parentField) { return; }
-        parentField.value = button.dataset.target;
-        if (authorLabel) { authorLabel.textContent = '@' + button.dataset.author; }
-        if (hint) { hint.classList.remove('d-none'); }
-        var body = document.getElementById('comment-body');
-        if (body) { body.focus(); }
+    document.querySelectorAll('.js-reply-to').forEach(function (replyButton) {
+      replyButton.addEventListener('click', function () {
+        if (!parentCommentField) { return; }
+        parentCommentField.value = replyButton.dataset.target;
+        if (replyAuthorLabel) { replyAuthorLabel.textContent = '@' + replyButton.dataset.author; }
+        if (replyHint) { replyHint.classList.remove('d-none'); }
+        const commentBodyField = document.getElementById('comment-body');
+        if (commentBodyField) { commentBodyField.focus(); }
       });
     });
 
-    var cancel = document.getElementById('cancel-reply');
-    if (cancel) {
-      cancel.addEventListener('click', function () {
-        parentField.value = '';
-        hint.classList.add('d-none');
+    const cancelReplyButton = document.getElementById('cancel-reply');
+    if (cancelReplyButton) {
+      cancelReplyButton.addEventListener('click', function () {
+        parentCommentField.value = '';
+        replyHint.classList.add('d-none');
       });
     }
   });

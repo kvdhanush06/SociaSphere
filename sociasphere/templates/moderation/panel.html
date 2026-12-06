@@ -17,15 +17,15 @@
       {% endfor %}
     </nav>
 
-    {% for item in reports %}
-      {% with report=item.report target=item.target %}
+    {% for reportEntry in reports %}
+      {% with report=reportEntry.report target=reportEntry.target %}
         <article class="post-card">
           <p class="small text-secondary mb-1">
             {{ report.get_reason_display }}
             {% if report.reporter %}by @{{ report.reporter.username }}{% else %}automatically{% endif %}
             <span class="ms-2">{{ report.created_at|date:'j M Y, H:i' }}</span>
-            {% if item.target_reports %}
-              <span class="badge text-bg-danger ms-2">{{ item.target_reports }} reports on this account</span>
+            {% if reportEntry.target_reports %}
+              <span class="badge text-bg-danger ms-2">{{ reportEntry.target_reports }} reports on this account</span>
             {% endif %}
           </p>
 
@@ -110,12 +110,12 @@
     <section class="post-card mt-4" aria-labelledby="log-heading">
       <h2 class="h6" id="log-heading">Recent actions</h2>
       <ul class="list-unstyled small mb-0">
-        {% for entry in actions %}
+        {% for moderationAction in actions %}
           <li class="border-bottom py-1">
-            {{ entry.get_action_display }}
-            {% if entry.actor %}by {{ entry.actor.username }}{% endif %}
-            <span class="text-secondary">{{ entry.created_at|date:'j M Y, H:i' }}</span>
-            {% if entry.reason %}<span class="d-block text-secondary">{{ entry.reason }}</span>{% endif %}
+            {{ moderationAction.get_action_display }}
+            {% if moderationAction.actor %}by {{ moderationAction.actor.username }}{% endif %}
+            <span class="text-secondary">{{ moderationAction.created_at|date:'j M Y, H:i' }}</span>
+            {% if moderationAction.reason %}<span class="d-block text-secondary">{{ moderationAction.reason }}</span>{% endif %}
           </li>
         {% empty %}
           <li class="text-secondary mb-0">No actions recorded yet.</li>
