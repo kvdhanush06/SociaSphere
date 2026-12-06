@@ -21,6 +21,13 @@ REPOST_WEIGHT = 4
 def _base_queryset():
     return (
         Post.objects.filter(state=Post.State.PUBLISHED)
+        .filter(
+            Q(shared_from__isnull=True)
+            | Q(
+                shared_from__state=Post.State.PUBLISHED,
+                shared_from__visibility=Post.Visibility.PUBLIC,
+            )
+        )
         .select_related(
             'user',
             'user__profile',
@@ -46,7 +53,9 @@ def hidden_author_ids(user):
 def _exclude_hidden(queryset, user):
     hidden = hidden_author_ids(user)
     if hidden:
-        queryset = queryset.exclude(user_id__in=hidden)
+        queryset = queryset.exclude(user_id__in=hidden).filter(
+            Q(shared_from__isnull=True) | ~Q(shared_from__user_id__in=hidden)
+        )
     return queryset
 
 

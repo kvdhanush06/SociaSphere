@@ -41,13 +41,13 @@ class SignUpForm(UserCreationForm):
     def clean_username(self):
         username = self.cleaned_data['username']
         if User.objects.filter(username__iexact=username).exists():
-            raise forms.ValidationError('That username is not available.')
+            raise forms.ValidationError('That username or email is not available.')
         return username
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError('An account already uses that address.')
+            raise forms.ValidationError('That username or email is not available.')
         return email
 
 

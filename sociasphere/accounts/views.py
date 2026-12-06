@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.html import urlencode
@@ -99,6 +100,47 @@ def _profile_posts_queryset(profile):
     )
 
 
+def _visible_posts(queryset, viewer):
+    from graphs.models import Block
+    from posts.models import Post
+
+    visible = Q(visibility=Post.Visibility.PUBLIC)
+    visible &= (
+        Q(shared_from__isnull=True)
+        | Q(
+            shared_from__state=Post.State.PUBLISHED,
+            shared_from__visibility=Post.Visibility.PUBLIC,
+        )
+    )
+    if viewer.is_authenticated:
+        visible |= Q(user_id=viewer.pk)
+        visible |= Q(
+            visibility=Post.Visibility.FOLLOWERS,
+            user__follower_edges__follower_id=viewer.pk,
+        )
+        visible |= Q(
+            visibility=Post.Visibility.CLOSE_FRIENDS,
+            user__close_friends__friend_id=viewer.pk,
+        )
+
+        blocked_authors = Block.objects.filter(
+            Q(blocker=viewer) | Q(blocked=viewer)
+        )
+        blocked_ids = set(
+            blocked_authors.filter(blocker=viewer).values_list('blocked_id', flat=True)
+        )
+        blocked_ids.update(
+            blocked_authors.filter(blocked=viewer).values_list('blocker_id', flat=True)
+        )
+        return queryset.filter(visible).exclude(
+            ~Q(user_id=viewer.pk), user_id__in=blocked_ids
+        ).filter(
+            Q(shared_from__isnull=True)
+            | ~Q(shared_from__user_id__in=blocked_ids)
+        ).distinct()
+    return queryset.filter(visible).distinct()
+
+
 def profile_view(request, username):
     profile = _get_profile_by_username(username)
     viewer = request.user
@@ -115,10 +157,14 @@ def profile_view(request, username):
         tab = 'posts'
 
     posts, comments = None, None
+    next_cursor, has_next = None, False
     cursor = request.GET.get('cursor')
 
     if tab == 'media':
-        queryset = _profile_posts_queryset(profile).filter(images__isnull=False).distinct()
+        queryset = _visible_posts(
+            _profile_posts_queryset(profile).filter(images__isnull=False).distinct(),
+            viewer,
+        )
         posts, next_cursor, has_next = page(queryset, cursor, 12)
     elif tab == 'likes':
         if profile.show_activity or profile.user_id == getattr(viewer, 'id', None):
@@ -128,30 +174,49 @@ def profile_view(request, username):
                 .prefetch_related('images', 'likes')
                 .order_by('-created_at', '-id')
             )
+            queryset = _visible_posts(queryset, viewer)
             posts, next_cursor, has_next = page(queryset, cursor, 12)
         else:
             tab = 'posts'
-            posts, next_cursor, has_next = page(_profile_posts_queryset(profile), cursor, 12)
+            posts, next_cursor, has_next = page(
+                _visible_posts(_profile_posts_queryset(profile), viewer), cursor, 12
+            )
     elif tab == 'activity':
         if profile.show_activity or profile.user_id == getattr(viewer, 'id', None):
             from posts.models import Comment
 
             comments = (
-                Comment.objects.filter(author=profile.user, is_deleted=False)
+                Comment.objects.filter(
+                    author=profile.user,
+                    is_deleted=False,
+                    is_pending=False,
+                    post__state=Post.State.PUBLISHED,
+                    post__in=_visible_posts(Post.objects.all(), viewer),
+                )
                 .select_related('post', 'post__user')
                 .order_by('-created_at')[:50]
             )
     else:
-        posts, next_cursor, has_next = page(_profile_posts_queryset(profile), cursor, 12)
+        posts, next_cursor, has_next = page(
+            _visible_posts(_profile_posts_queryset(profile), viewer), cursor, 12
+        )
 
     pinned = None
     if profile.pinned_post_id and profile.pinned_post.user_id == profile.user_id:
-        pinned = profile.pinned_post
+        pinned = _visible_posts(
+            Post.objects.filter(
+                pk=profile.pinned_post_id,
+                user_id=profile.user_id,
+                state=Post.State.PUBLISHED,
+            ),
+            viewer,
+        ).first()
 
-    featured = (
+    featured = _visible_posts(
         profile.featured_posts.filter(state=Post.State.PUBLISHED)
         .select_related('user', 'user__profile')
-        .prefetch_related('images', 'poll__options', 'post_hashtags__hashtag', 'likes')
+        .prefetch_related('images', 'poll__options', 'post_hashtags__hashtag', 'likes'),
+        viewer,
     )
 
     is_following = has_requested = False

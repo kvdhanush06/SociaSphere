@@ -106,12 +106,11 @@ class PostImage(models.Model):
 
     def delete(self, *args, **kwargs):
         image_name = self.image.name
-        delete_result = super().delete(*args, **kwargs)
         if image_name:
             from core.storage import delete_file
 
             delete_file(image_name)
-        return delete_result
+        return super().delete(*args, **kwargs)
 
 class PostVideo(models.Model):
     post = models.OneToOneField(
@@ -121,12 +120,11 @@ class PostVideo(models.Model):
 
     def delete(self, *args, **kwargs):
         video_name = self.video.name
-        delete_result = super().delete(*args, **kwargs)
         if video_name:
             from core.storage import delete_file
 
             delete_file(video_name)
-        return delete_result
+        return super().delete(*args, **kwargs)
 
     def __str__(self):
         return 'Video on post %s' % self.post_id

@@ -10,10 +10,11 @@ def _iso_timestamp(value):
     return value.isoformat() if value else None
 
 
-def _chunked_formatted(rows):
+def _chunked_formatted(rows, row_count):
     """Yield JSON array with indentation for readable streaming output."""
     yield '['
     for index, row in enumerate(rows):
+        row_count[0] += 1
         if index:
             yield ',\n'
         yield '      '
@@ -26,18 +27,23 @@ def _export_video(post):
     return {'name': video.video.name} if video and video.video else None
 
 
-def user_export_data(user):
+def user_export_data(user, row_count=None):
     """Yield the user's data as one JSON document.
 
-    Counts are taken once per section rather than inside the loop; the earlier
-    version called .count() for every row, which turned a large export into
-    tens of thousands of extra queries.
+    ``row_count`` counts records in collection sections, excluding nested
+    fields and the account object. It is updated as each collection row is
+    emitted, so a completed stream has an accurate count.
     """
     from communities.models import CommunityMember
     from graphs.models import Block, CloseFriend, Follow, FollowRequest, Mute, Restrict
     from messaging.models import ConversationMember, Message, MessageReaction
     from notifications.models import Notification
     from posts.models import Comment, CommentLike, Poll, PollVote, Post
+
+    row_count = row_count if row_count is not None else [0]
+
+    def format_rows(rows):
+        return _chunked_formatted(rows, row_count)
 
     profile = getattr(user, 'profile', None)
 
@@ -97,7 +103,7 @@ def user_export_data(user):
 
     yield '  "posts": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'id': post.pk,
             'body': post.body,
@@ -128,7 +134,7 @@ def user_export_data(user):
 
     yield '  "comments": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'id': comment.pk,
             'post_id': comment.post_id,
@@ -147,7 +153,7 @@ def user_export_data(user):
 
     yield '  "post_likes": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {'post_id': post_id}
         for post_id in user.post_likes.values_list('pk', flat=True).iterator(
             chunk_size=EXPORT_CHUNK_SIZE
@@ -157,7 +163,7 @@ def user_export_data(user):
 
     yield '  "comment_likes": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {'comment_id': comment_id}
         for comment_id in user.comment_likes.values_list('pk', flat=True).iterator(
             chunk_size=EXPORT_CHUNK_SIZE
@@ -167,7 +173,7 @@ def user_export_data(user):
 
     yield '  "poll_votes": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {'poll_id': vote.poll_id, 'option_id': vote.option_id}
         for vote in PollVote.objects.filter(user=user).select_related('option').iterator(
             chunk_size=EXPORT_CHUNK_SIZE
@@ -177,7 +183,7 @@ def user_export_data(user):
 
     yield '  "polls_created": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'post_id': poll.post_id,
             'expires_at': _iso_timestamp(poll.expires_at),
@@ -194,7 +200,7 @@ def user_export_data(user):
 
     yield '  "messages_sent": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'conversation_id': message.conversation_id,
             'body': message.body,
@@ -216,7 +222,7 @@ def user_export_data(user):
 
     yield '  "messages_received": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'conversation_id': message.conversation_id,
             'from_id': message.sender_id,
@@ -241,7 +247,7 @@ def user_export_data(user):
 
     yield '  "message_reactions": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'message_id': reaction.message_id,
             'conversation_id': reaction.message.conversation_id,
@@ -267,7 +273,7 @@ def user_export_data(user):
         if index:
             yield ',\n'
         yield '    "%s": ' % label
-        yield from _chunked_formatted(
+        yield from format_rows(
             getattr(edge, field).username
             for edge in queryset.select_related(field).iterator(
                 chunk_size=EXPORT_CHUNK_SIZE
@@ -277,7 +283,7 @@ def user_export_data(user):
 
     yield '  "follow_requests_sent": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'username': follow_request.target.username,
             'status': str(follow_request.status),
@@ -290,7 +296,7 @@ def user_export_data(user):
 
     yield '  "follow_requests_received": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'username': follow_request.requester.username,
             'status': str(follow_request.status),
@@ -304,7 +310,7 @@ def user_export_data(user):
 
     yield '  "communities": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {'slug': member.community.slug, 'role': str(member.role)}
         for member in CommunityMember.objects.filter(user=user).select_related(
             'community'
@@ -314,7 +320,7 @@ def user_export_data(user):
 
     yield '  "conversations": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'conversation_id': member.conversation_id,
             'role': str(member.role),
@@ -332,7 +338,7 @@ def user_export_data(user):
 
     yield '  "notifications": \n'
     yield '    '
-    yield from _chunked_formatted(
+    yield from format_rows(
         {
             'verb': notification.verb,
             'actor': notification.actor.username if notification.actor else None,
@@ -345,6 +351,17 @@ def user_export_data(user):
     )
     yield '\n'
     yield '}\n'
+
+
+def stream_user_export(user, export_request):
+    """Mark an export complete only after every JSON chunk was consumed."""
+    row_count = [0]
+    yield from user_export_data(user, row_count)
+    from .models import DataExportRequest
+
+    DataExportRequest.objects.filter(pk=export_request.pk).update(
+        completed_at=timezone.now(), row_count=row_count[0]
+    )
 
 
 def delete_user_now(user):

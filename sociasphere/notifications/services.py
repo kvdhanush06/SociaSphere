@@ -71,6 +71,12 @@ def push_realtime(recipient_id, payload):
         log.warning('realtime notification push failed for user %s', recipient_id)
 
 
+def _push_after_commit(recipient_id, payload):
+    transaction.on_commit(
+        lambda: push_realtime(recipient_id, payload)
+    )
+
+
 def evict_socket(user_id):
     """Drop every live socket for *user_id*, used when they are removed from a chat."""
     try:
@@ -82,7 +88,10 @@ def evict_socket(user_id):
             return
 
         async def disconnect():
-            await channel_layer.group_discard('user:%s' % user_id, 'socket:%s' % user_id)
+            await channel_layer.group_send(
+                'user:%s' % user_id,
+                {'type': 'notification.disconnect'},
+            )
 
         async_to_sync(disconnect)()
     except Exception:
@@ -188,7 +197,9 @@ def notify(
         )
         if existing is not None:
             _increment_grouped_notification(existing)
-            push_realtime(recipient_pk, _realtime_payload(existing, verb, actor))
+            _push_after_commit(
+                recipient_pk, _realtime_payload(existing, verb, actor)
+            )
             return existing
 
     try:
@@ -213,7 +224,7 @@ def notify(
         return _increment_grouped_notification(existing)
 
     invalidate_badge(notification.recipient_id)
-    push_realtime(
+    _push_after_commit(
         notification.recipient_id, _realtime_payload(notification, verb, actor)
     )
     return notification

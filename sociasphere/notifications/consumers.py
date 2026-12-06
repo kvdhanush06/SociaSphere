@@ -32,6 +32,9 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
     async def notification_new(self, event):
         await self.send_json({'kind': 'notification', **event['payload']})
 
+    async def notification_disconnect(self, event):
+        await self.close(code=4403)
+
     async def receive_json(self, content, **kwargs):
         # A JSON array or string has no .get, and every unrecognised event is
         # dropped rather than trusted.

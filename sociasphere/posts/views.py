@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core.pagination import page as keyset_page
-from core.ratelimit import rate_limit
+from core.ratelimit import client_ip, rate_limit
 from core.redirects import safe_next
 from core.rendering import parse_mentions
 
@@ -42,15 +42,17 @@ def can_view_post(post, user):
     """True, False, or 'anon' when the visitor would have to sign in."""
     if post.state != Post.State.PUBLISHED:
         return bool(user.is_authenticated and post.user_id == user.id)
+
+    from graphs.models import Block, CloseFriend, Follow
+
+    if user.is_authenticated and Block.blocks(user.id, post.user_id):
+        return False
+    if post.shared_from_id:
+        return can_view_post(post.shared_from, user)
     if post.visibility == Post.Visibility.PUBLIC:
         return True
     if not user.is_authenticated:
         return 'anon'
-
-    from graphs.models import Block, CloseFriend, Follow
-
-    if Block.blocks(user.id, post.user_id):
-        return False
     if post.user_id == user.id:
         return True
     if post.visibility == Post.Visibility.FOLLOWERS:
@@ -319,6 +321,7 @@ def delete_post(request, pk):
 @login_required
 @require_POST
 @rate_limit(60, 60, 'posts:like')
+@transaction.atomic
 def post_like(request, pk):
     post = get_object_or_404(Post, id=pk)
     if not can_view_post(post, request.user):
@@ -367,6 +370,9 @@ def repost(request, pk):
     original = get_object_or_404(Post, id=pk)
     if not can_view_post(original, request.user):
         raise PermissionDenied
+    if original.visibility != Post.Visibility.PUBLIC:
+        messages.error(request, 'Only public posts can be reposted.')
+        return safe_next(request, 'feeds:home')
 
     existing = Post.objects.filter(
         user=request.user,
@@ -385,11 +391,7 @@ def repost(request, pk):
             user=request.user,
             body='',
             shared_from=original,
-            visibility=(
-                Post.Visibility.FOLLOWERS
-                if original.visibility == Post.Visibility.CLOSE_FRIENDS
-                else original.visibility
-            ),
+            visibility=Post.Visibility.PUBLIC,
         )
         Post.objects.filter(pk=original.pk).update(repost_count=F('repost_count') + 1)
         refresh_post_count(request.user)
@@ -470,12 +472,7 @@ def _record_view(request, post):
     if request.user.is_authenticated:
         fingerprint = 'u%s' % request.user.pk
     else:
-        forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
-        address = (
-            forwarded.split(',')[0].strip()
-            if forwarded
-            else request.META.get('REMOTE_ADDR', '')
-        )
+        address = client_ip(request)
         agent = request.META.get('HTTP_USER_AGENT', '')
         fingerprint = 'a%s' % hashlib.sha256(
             ('%s|%s' % (address, agent)).encode()
@@ -673,6 +670,7 @@ def comment_delete(request, pk):
 @login_required
 @require_POST
 @rate_limit(60, 60, 'posts:comment_like')
+@transaction.atomic
 def comment_like(request, pk):
     comment = get_object_or_404(Comment, id=pk, is_deleted=False, is_pending=False)
     if not can_view_post(comment.post, request.user):

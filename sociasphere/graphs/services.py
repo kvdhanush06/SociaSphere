@@ -26,7 +26,9 @@ def visible_authors_filter(user):
     from django.db.models import Q
 
     hidden = hidden_author_ids(user)
-    return ~Q(user_id__in=hidden)
+    return ~Q(user_id__in=hidden) & (
+        Q(shared_from__isnull=True) | ~Q(shared_from__user_id__in=hidden)
+    )
 
 
 @transaction.atomic

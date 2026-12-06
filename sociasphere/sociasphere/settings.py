@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -36,6 +37,8 @@ if '*' in ALLOWED_HOSTS and not DEBUG:
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS') or [SITE_URL]
 
 REDIS_URL = os.environ.get('REDIS_URL')
+RATELIMIT_TRUSTED_PROXIES = env_list('RATELIMIT_TRUSTED_PROXIES')
+HEALTH_METRICS_TOKEN = os.environ.get('HEALTH_METRICS_TOKEN', '')
 TENOR_API_KEY = os.environ.get('TENOR_API_KEY', '')
 
 # Skills cloud sync backend. When set, profile skills can be pushed to and
@@ -199,6 +202,24 @@ STORAGES = {
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT') or (BASE_DIR / 'media')).resolve()
 MEDIA_HOST = os.environ.get('MEDIA_HOST', '').rstrip('/')
+MEDIA_HOST_ORIGIN = ''
+if MEDIA_HOST:
+    try:
+        media_host = urlsplit(MEDIA_HOST)
+        media_host.port
+    except ValueError as exc:
+        raise RuntimeError('MEDIA_HOST must be a valid absolute URL') from exc
+    allowed_media_schemes = {'https'} | ({'http'} if DEBUG else set())
+    if (
+        media_host.scheme not in allowed_media_schemes
+        or not media_host.hostname
+        or media_host.username
+        or media_host.password
+        or media_host.query
+        or media_host.fragment
+    ):
+        raise RuntimeError('MEDIA_HOST must be an absolute HTTPS URL in production')
+    MEDIA_HOST_ORIGIN = '%s://%s' % (media_host.scheme, media_host.netloc)
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
@@ -239,15 +260,21 @@ CSP = {
     'frame-ancestors': ["'none'"],
     'form-action': ["'self'"],
     'script-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'],
-    'style-src': ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+    'style-src': ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://kit.fontawesome.com'],
     'img-src': ["'self'", 'data:', 'blob:', 'https://media.tenor.com', 'https://c.tenor.com'],
     'media-src': ["'self'", 'blob:', 'https://media.tenor.com', 'https://c.tenor.com'],
     'connect-src': ["'self'", 'ws:', 'wss:'],
-    'font-src': ["'self'", 'data:', 'https://cdn.jsdelivr.net'],
+    'font-src': ["'self'", 'data:', 'https://cdn.jsdelivr.net', 'https://ka-f.fontawesome.com'],
 }
+CSP['script-src'].append('https://kit.fontawesome.com')
+CSP['connect-src'].append('https://ka-f.fontawesome.com')
 
 # Set to 1 to send the policy as report-only while tuning it.
 CSP_REPORT_ONLY = env_flag('CSP_REPORT_ONLY', False)
+
+if MEDIA_HOST_ORIGIN:
+    CSP['img-src'].append(MEDIA_HOST_ORIGIN)
+    CSP['media-src'].append(MEDIA_HOST_ORIGIN)
 
 # Bytes. Upload forms and validators share these limits.
 MAX_IMAGE_BYTES = 5 * 1024 * 1024

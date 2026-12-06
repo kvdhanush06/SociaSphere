@@ -1,10 +1,11 @@
-import json
+import hmac
 import time
 
 from django.db import connection
-from django.http import JsonResponse
+from django.http import HttpResponseNotFound, JsonResponse
 from django.urls import path
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 
 started_at = time.time()
 
@@ -48,9 +49,21 @@ def healthz(request):
 
 
 @never_cache
+@require_GET
 def metrics(request):
-    """Counters kept in process. Enough to see that a worker is alive and how
-    much work it did; it is not a substitute for a real metrics backend."""
+    """Return detailed process metrics only to trusted monitoring clients."""
+    from django.conf import settings
+
+    expected_token = getattr(settings, 'HEALTH_METRICS_TOKEN', '')
+    auth_header = request.headers.get('Authorization', '')
+    scheme, _, client_token = auth_header.partition(' ')
+    if (
+        not expected_token
+        or scheme.lower() != 'bearer'
+        or not hmac.compare_digest(client_token, expected_token)
+    ):
+        return HttpResponseNotFound()
+
     from django.contrib.auth.models import User
     from posts.models import Post
 
@@ -72,5 +85,5 @@ def metrics(request):
 
 urlpatterns = [
     path('', healthz, name='healthz'),
-    path('metrics', metrics, name='metrics'),
+    path('metrics/', metrics, name='metrics'),
 ]

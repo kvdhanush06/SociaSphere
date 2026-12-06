@@ -1,17 +1,22 @@
 import functools
+import ipaddress
 import logging
 import threading
 import time
 
+from django.conf import settings
 from django.core.cache import cache
 
 logger = logging.getLogger('sociasphere.ratelimit')
 _local_state = threading.local()
+FALLBACK_COUNTER_LIMIT = 4096
+FALLBACK_PRUNE_INTERVAL = 64
 
 
 def _fallback_counters():
     if not hasattr(_local_state, 'counters'):
         _local_state.counters = {}
+        _local_state.counter_calls = 0
     return _local_state.counters
 
 
@@ -23,9 +28,19 @@ def _bump_fallback(cache_key, window_seconds):
     """
     counters = _fallback_counters()
     now = time.monotonic()
+    _local_state.counter_calls += 1
+    if _local_state.counter_calls % FALLBACK_PRUNE_INTERVAL == 0:
+        counters = {
+            key: entry for key, entry in counters.items() if entry[1] > now
+        }
+        _local_state.counters = counters
+
     value, expires_at = counters.get(cache_key, (0, now + window_seconds))
     if now >= expires_at:
         value, expires_at = 0, now + window_seconds
+    elif cache_key not in counters and len(counters) >= FALLBACK_COUNTER_LIMIT:
+        oldest_key = min(counters, key=lambda key: counters[key][1])
+        del counters[oldest_key]
     value += 1
     counters[cache_key] = (value, expires_at)
     return value
@@ -35,17 +50,7 @@ def allow(key, limit, window_seconds):
     """True while *key* is under *limit* hits per *window_seconds*."""
     cache_key = 'rl:%s' % key
     try:
-        current = cache.get(cache_key)
-        if current is None:
-            cache.set(cache_key, 1, window_seconds)
-            return True
-        if current >= limit:
-            return False
-        try:
-            cache.incr(cache_key)
-        except ValueError:
-            # Key expired between the get and the incr.
-            cache.set(cache_key, 1, window_seconds)
+        return _increment_cache(cache_key, window_seconds) <= limit
     except Exception:
         # Redis being down must not take the site with it, but silently allowing
         # everything would turn an outage into an open door, so say so.
@@ -53,25 +58,59 @@ def allow(key, limit, window_seconds):
             'cache unavailable, using in-process fallback for %s', key
         )
         return _bump_fallback(cache_key, window_seconds) <= limit
-    return True
+
+
+def _increment_cache(cache_key, window_seconds):
+    if cache.add(cache_key, 1, window_seconds):
+        return 1
+    try:
+        return cache.incr(cache_key)
+    except ValueError:
+        # The key expired between add and incr. Recreate it atomically.
+        if cache.add(cache_key, 1, window_seconds):
+            return 1
+        return cache.incr(cache_key)
 
 
 def count(key, window_seconds):
     """Increment and return the current value for *key*."""
     cache_key = 'rl:%s' % key
     try:
-        if cache.get(cache_key) is None:
-            cache.set(cache_key, 0, window_seconds)
-        return cache.incr(cache_key)
+        return _increment_cache(cache_key, window_seconds)
     except Exception:
         return _bump_fallback(cache_key, window_seconds)
 
 
 def client_ip(request):
+    remote_address = request.META.get('REMOTE_ADDR', '')
+    try:
+        remote_ip = ipaddress.ip_address(remote_address)
+    except ValueError:
+        return 'unknown'
+
+    trusted_proxies = []
+    for configured_proxy in getattr(settings, 'RATELIMIT_TRUSTED_PROXIES', []):
+        try:
+            trusted_proxies.append(ipaddress.ip_network(configured_proxy, strict=False))
+        except ValueError:
+            logger.error('invalid trusted proxy network in RATELIMIT_TRUSTED_PROXIES')
+            return str(remote_ip)
+
+    if not any(remote_ip in network for network in trusted_proxies):
+        return str(remote_ip)
+
     forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    if forwarded:
-        return forwarded.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR', '')
+    if not forwarded:
+        return str(remote_ip)
+    try:
+        chain = [ipaddress.ip_address(value.strip()) for value in forwarded.split(',')]
+    except ValueError:
+        return str(remote_ip)
+
+    chain.append(remote_ip)
+    while len(chain) > 1 and any(chain[-1] in network for network in trusted_proxies):
+        chain.pop()
+    return str(chain[-1])
 
 
 def rate_limit(limit, window_seconds, prefix, per='user', message=None):

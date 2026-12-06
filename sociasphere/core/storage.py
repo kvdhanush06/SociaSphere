@@ -1,7 +1,10 @@
 import os
+import logging
 
 from django.conf import settings
 from django.core.files.storage import default_storage
+
+logger = logging.getLogger(__name__)
 
 THUMBNAIL_WIDTHS = {'thumb': 200, 'medium': 640, 'large': 1280}
 
@@ -70,8 +73,9 @@ def delete_variants(name):
         try:
             if default_storage.exists(variant_path):
                 default_storage.delete(variant_path)
-        except OSError:
-            continue
+        except Exception:
+            logger.exception('Failed to delete stored media variant %s', variant_path)
+            raise
 
 
 def delete_file(target):
@@ -86,8 +90,9 @@ def delete_file(target):
     delete_variants(name)
     try:
         default_storage.delete(name)
-    except OSError:
-        pass
+    except Exception:
+        logger.exception('Failed to delete stored media file %s', name)
+        raise
 
 
 def absolute_media_url(path):

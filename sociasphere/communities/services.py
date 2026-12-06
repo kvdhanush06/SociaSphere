@@ -234,6 +234,8 @@ def remove_member(actor, community, user, ban=False, reason=''):
         return 'not_a_member'
 
     if record.role == CommunityMember.Role.OWNER:
+        if role_of(actor, community) != CommunityMember.Role.OWNER:
+            return 'forbidden'
         owners = CommunityMember.objects.filter(
             community=community, role=CommunityMember.Role.OWNER
         ).count()

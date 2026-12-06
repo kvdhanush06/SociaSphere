@@ -9,6 +9,8 @@ The backend is expected to expose two functions::
 
 import logging
 
+from django.conf import settings
+
 log = logging.getLogger('sociasphere.skills')
 
 

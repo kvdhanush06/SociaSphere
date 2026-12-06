@@ -10,7 +10,7 @@ from seo.views import robots_txt
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('healthz', include('core.health_urls')),
+    path('healthz/', include('core.health_urls')),
     # Discovery first: its own URLs live under /communities/suggested/, and the
     # communities app has a catch-all <slug>/ route that would otherwise claim
     # it and 404.

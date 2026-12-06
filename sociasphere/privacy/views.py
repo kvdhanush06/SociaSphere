@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from core.ratelimit import rate_limit
 
 from .models import DataExportRequest, DeletionRequest
-from .services import user_export_data
+from .services import stream_user_export
 
 GRACE_DAYS = 14
 EXPORTS_PER_HOUR = 3
@@ -24,13 +24,17 @@ DELETE_REQUESTS_PER_DAY = 3
 @rate_limit(EXPORTS_PER_HOUR, 3600, 'privacy:export')
 def export(request):
     """Stream the account data as a JSON download."""
+    export_request = DataExportRequest.objects.create(user=request.user)
     response = StreamingHttpResponse(
-        user_export_data(request.user), content_type='application/json'
+        stream_user_export(request.user, export_request),
+        content_type='application/json',
     )
     response['Content-Disposition'] = (
         'attachment; filename="sociasphere-%s-data.json"' % request.user.username
     )
-    DataExportRequest.objects.create(user=request.user, completed_at=timezone.now())
+    response['Cache-Control'] = 'private, no-store, max-age=0'
+    response['Pragma'] = 'no-cache'
+    response['Expires'] = '0'
     return response
 
 
