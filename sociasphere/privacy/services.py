@@ -2,8 +2,8 @@ import json
 
 from django.utils import timezone
 
-MAX_ROWS_PER_SECTION = 20000
-EXPORT_VERSION = 1
+EXPORT_VERSION = 2
+EXPORT_CHUNK_SIZE = 500
 
 
 def _iso(value):
@@ -30,6 +30,11 @@ def _chunked_formatted(rows):
     yield '\n    ]'
 
 
+def _export_video(post):
+    video = getattr(post, 'video', None)
+    return {'name': video.video.name} if video and video.video else None
+
+
 def user_export_data(user):
     """Yield the user's data as one JSON document.
 
@@ -39,7 +44,7 @@ def user_export_data(user):
     """
     from communities.models import CommunityMember
     from graphs.models import Block, CloseFriend, Follow, FollowRequest, Mute, Restrict
-    from messaging.models import ConversationMember, Message
+    from messaging.models import ConversationMember, Message, MessageReaction
     from notifications.models import Notification
     from posts.models import Comment, CommentLike, Poll, PollVote, Post
 
@@ -63,6 +68,16 @@ def user_export_data(user):
             'bio': getattr(profile, 'profile_bio', '') or '',
             'location': getattr(profile, 'location', '') or '',
             'skills': getattr(profile, 'skills', '') or '',
+            'profile_media': {
+                'avatar': getattr(getattr(profile, 'profile_image', None), 'name', None)
+                or None,
+                'cover': getattr(getattr(profile, 'cover_image', None), 'name', None)
+                or None,
+            },
+            'featured_post_ids': (
+                list(profile.featured_posts.values_list('id', flat=True))
+                if profile else []
+            ),
             'links': {
                 'homepage': getattr(profile, 'homepage_link', '') or '',
                 'facebook': getattr(profile, 'facebook_link', '') or '',
@@ -77,6 +92,12 @@ def user_export_data(user):
                 'who_can_comment': getattr(profile, 'who_can_comment', ''),
                 'show_activity': getattr(profile, 'show_activity', True),
             },
+            'notification_preferences': {
+                'comments': getattr(profile, 'notify_comments', True),
+                'likes': getattr(profile, 'notify_likes', True),
+                'mentions': getattr(profile, 'notify_mentions', True),
+                'messages': getattr(profile, 'notify_messages', True),
+            },
         },
         default=str,
         indent=2,
@@ -90,10 +111,12 @@ def user_export_data(user):
             'id': post.pk,
             'body': post.body,
             'created_at': _iso(post.created_at),
+            'scheduled_at': _iso(post.scheduled_at),
             'edited_at': _iso(post.edited_at),
             'state': str(post.state),
             'visibility': str(post.visibility),
             'language': post.language,
+            'gif_url': post.gif_url,
             'like_count': post.like_count,
             'comment_count': post.comment_count,
             'repost_count': post.repost_count,
@@ -104,10 +127,11 @@ def user_export_data(user):
                 {'name': image.image.name, 'alt_text': image.alt_text, 'order': image.order}
                 for image in post.images.all()
             ],
+            'video': _export_video(post),
         }
         for post in Post.objects.filter(user=user)
-        .select_related('community')
-        .prefetch_related('images')[:MAX_ROWS_PER_SECTION]
+        .select_related('community', 'video')
+        .prefetch_related('images').iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield ',\n'
 
@@ -124,7 +148,9 @@ def user_export_data(user):
             'is_deleted': comment.is_deleted,
             'like_count': comment.like_count,
         }
-        for comment in Comment.objects.filter(author=user)[:MAX_ROWS_PER_SECTION]
+        for comment in Comment.objects.filter(author=user).iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
     )
     yield ',\n'
 
@@ -132,9 +158,9 @@ def user_export_data(user):
     yield '    '
     yield from _chunked_formatted(
         {'post_id': post_id}
-        for post_id in user.post_likes.values_list('pk', flat=True)[
-            :MAX_ROWS_PER_SECTION
-        ]
+        for post_id in user.post_likes.values_list('pk', flat=True).iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
     )
     yield ',\n'
 
@@ -142,9 +168,9 @@ def user_export_data(user):
     yield '    '
     yield from _chunked_formatted(
         {'comment_id': comment_id}
-        for comment_id in user.comment_likes.values_list('pk', flat=True)[
-            :MAX_ROWS_PER_SECTION
-        ]
+        for comment_id in user.comment_likes.values_list('pk', flat=True).iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
     )
     yield ',\n'
 
@@ -152,9 +178,9 @@ def user_export_data(user):
     yield '    '
     yield from _chunked_formatted(
         {'poll_id': vote.poll_id, 'option_id': vote.option_id}
-        for vote in PollVote.objects.filter(user=user).select_related('option')[
-            :MAX_ROWS_PER_SECTION
-        ]
+        for vote in PollVote.objects.filter(user=user).select_related('option').iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
     )
     yield ',\n'
 
@@ -169,9 +195,9 @@ def user_export_data(user):
                 for option in poll.options.all()
             ],
         }
-        for poll in Poll.objects.filter(post__user=user).prefetch_related('options')[
-            :MAX_ROWS_PER_SECTION
-        ]
+        for poll in Poll.objects.filter(post__user=user).prefetch_related(
+            'options'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield ',\n'
 
@@ -183,8 +209,17 @@ def user_export_data(user):
             'body': message.body,
             'created_at': _iso(message.created_at),
             'is_deleted': message.is_deleted,
+            'attachments': [
+                {
+                    'name': attachment.name,
+                    'kind': str(attachment.kind),
+                    'file': attachment.file.name,
+                }
+                for attachment in message.attachments.all()
+            ],
         }
-        for message in Message.objects.filter(sender=user)[:MAX_ROWS_PER_SECTION]
+        for message in Message.objects.filter(sender=user)
+        .prefetch_related('attachments').iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield ',\n'
 
@@ -196,10 +231,35 @@ def user_export_data(user):
             'from_id': message.sender_id,
             'created_at': _iso(message.created_at),
             'body': message.body,
+            'attachments': [
+                {
+                    'name': attachment.name,
+                    'kind': str(attachment.kind),
+                    'file': attachment.file.name,
+                }
+                for attachment in message.attachments.all()
+            ],
         }
         for message in Message.objects.filter(
             conversation__memberships__user=user
-        ).exclude(sender=user)[:MAX_ROWS_PER_SECTION]
+        ).exclude(sender=user).prefetch_related('attachments').iterator(
+            chunk_size=EXPORT_CHUNK_SIZE
+        )
+    )
+    yield ',\n'
+
+    yield '  "message_reactions": \n'
+    yield '    '
+    yield from _chunked_formatted(
+        {
+            'message_id': reaction.message_id,
+            'conversation_id': reaction.message.conversation_id,
+            'emoji': reaction.emoji,
+            'created_at': _iso(reaction.created_at),
+        }
+        for reaction in MessageReaction.objects.filter(user=user).select_related(
+            'message'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield ',\n'
 
@@ -217,7 +277,10 @@ def user_export_data(user):
             yield ',\n'
         yield '    "%s": ' % label
         yield from _chunked_formatted(
-            getattr(edge, field).username for edge in queryset.select_related(field)
+            getattr(edge, field).username
+            for edge in queryset.select_related(field).iterator(
+                chunk_size=EXPORT_CHUNK_SIZE
+            )
         )
     yield '\n  },\n'
 
@@ -227,7 +290,21 @@ def user_export_data(user):
         {'username': request.target.username, 'status': str(request.status)}
         for request in FollowRequest.objects.filter(requester=user).select_related(
             'target'
-        )
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
+    )
+    yield ',\n'
+
+    yield '  "follow_requests_received": \n'
+    yield '    '
+    yield from _chunked_formatted(
+        {
+            'username': request.requester.username,
+            'status': str(request.status),
+            'created_at': _iso(request.created_at),
+        }
+        for request in FollowRequest.objects.filter(target=user).select_related(
+            'requester'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield ',\n'
 
@@ -237,15 +314,25 @@ def user_export_data(user):
         {'slug': member.community.slug, 'role': str(member.role)}
         for member in CommunityMember.objects.filter(user=user).select_related(
             'community'
-        )
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield ',\n'
 
     yield '  "conversations": \n'
     yield '    '
     yield from _chunked_formatted(
-        {'conversation_id': member.conversation_id, 'muted': member.is_muted}
-        for member in ConversationMember.objects.filter(user=user)
+        {
+            'conversation_id': member.conversation_id,
+            'role': str(member.role),
+            'muted': member.is_muted,
+            'archived': member.is_archived,
+            'last_read_at': _iso(member.last_read_at),
+            'request_status': str(member.conversation.request_status),
+            'request_sender_id': member.conversation.request_sender_id,
+        }
+        for member in ConversationMember.objects.filter(user=user).select_related(
+            'conversation'
+        ).iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield ',\n'
 
@@ -259,9 +346,8 @@ def user_export_data(user):
             'created_at': _iso(notification.created_at),
             'is_read': notification.is_read,
         }
-        for notification in Notification.objects.filter(recipient=user)[
-            :MAX_ROWS_PER_SECTION
-        ]
+        for notification in Notification.objects.filter(recipient=user)
+        .select_related('actor').iterator(chunk_size=EXPORT_CHUNK_SIZE)
     )
     yield '\n'
     yield '}\n'
