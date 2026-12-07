@@ -64,7 +64,7 @@ MIT. See the LICENSE file.
 
 ## Live Links
 
-- Hosted app: [sociasphere.onrender.com](https://sociasphere.onrender.com/)
+- Hosted app: [sociasphere.allkvd.dev](https://sociasphere.allkvd.dev/)
 - Demo video: [YouTube](https://youtu.be/pIHj1mT5XzU)
 
 ## Creator
